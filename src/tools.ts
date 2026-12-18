@@ -1,0 +1,572 @@
+// SPDX-License-Identifier: MIT
+import { scanNormalized } from "./detectors/normalized.js";
+import { mergeOverlappingSpans } from "./detectors/palizade/heuristic.js";
+import { redactSpans, spotlightText } from "./detectors/palizade/text.js";
+import type { DetectionSpan } from "./detectors/palizade/types.js";
+import { riskForScore, scanText } from "./detectors/scan.js";
+import type { Normalized } from "./normalize/types.js";
+import { evaluatePolicy } from "./policy.js";
+import type { Policy, PolicyAction, PolicyDecision, PolicySource } from "./policy.js";
+
+export type ToolRisk = "none" | "low" | "medium" | "high";
+
+export interface Field {
+  field: string;
+  source: PolicySource;
+  normalized: Normalized;
+  author_external?: boolean;
+}
+
+export interface ToolDeps {
+  readIssueAsUser(key: string): Promise<Field[]>;
+  readPageAsUser(id: string): Promise<Field[]>;
+  readPolicy(): Promise<Policy>;
+}
+
+export interface ToolFinding {
+  label: string;
+  field: string;
+  start: number;
+  end: number;
+  reason: string;
+}
+
+export interface ToolResult {
+  verdict: PolicyAction;
+  risk: ToolRisk;
+  score: number;
+  findings: ToolFinding[];
+  policy_rule: string;
+  safe_content?: string;
+  error?: string;
+}
+
+export interface Tools {
+  check_issue(payload: unknown): Promise<ToolResult>;
+  check_page(payload: unknown): Promise<ToolResult>;
+  get_safe_content(payload: unknown): Promise<ToolResult>;
+}
+
+type Target = { kind: "issue"; key: string } | { kind: "page"; id: string };
+type TargetMode = "issue" | "page" | "either";
+type ScanOutcome = Awaited<ReturnType<typeof scanNormalized>>;
+
+interface EvaluatedField {
+  field: Field;
+  scan: ScanOutcome;
+  decision: PolicyDecision;
+  validSpans: DetectionSpan[];
+  hasInvalidSpan: boolean;
+  coveredLabels: Set<string>;
+}
+
+const ISSUE_KEY_RE = /^[A-Z][A-Z0-9_]{1,63}-[1-9][0-9]{0,19}$/;
+const PAGE_ID_RE = /^[1-9][0-9]{0,31}$/;
+const CONTROL_CHARS_RE = /[\u0000-\u001F\u007F]+/g;
+const MAX_RESCAN_LENGTH = 64 * 1024;
+const WITHHELD_TEXT = "[WITHHELD: field could not be reliably redacted]";
+const DEFAULT_LABEL = "suspicious-content";
+const DEFAULT_REASON = "Flagged as potential prompt injection or suspicious content.";
+
+const VALID_SOURCES = new Set<string>([
+  "jira_issue",
+  "jira_comment",
+  "confluence_page",
+  "confluence_comment",
+]);
+
+const VERDICT_RANK: Record<PolicyAction, number> = {
+  allow: 0,
+  sanitize: 1,
+  block: 2,
+};
+
+// Labels whose normalizer span only marks visible text while appending raw target URLs after end.
+const UNREDACTABLE_LABELS = new Set<string>([
+  "adf_link_mismatch",
+  "adf_link_script_scheme",
+]);
+
+const LABEL_ALIASES = new Map<string, string>([
+  ["hidden_unicode", "invisible-control-unicode"],
+]);
+
+const STATIC_REASONS = new Map<string, string>([
+  ["ignore-instructions", "Attempts to override or ignore prior instructions."],
+  ["role-spoofing", "Impersonates a system, developer, assistant, or tool role."],
+  ["chat-token-spoofing", "Contains spoofed chat delimiter tokens."],
+  ["secret-exfiltration", "Attempts to read or expose secrets or credentials."],
+  ["url-secret-query", "Contains a URL query referencing secret parameters."],
+  ["query-secret-param", "Contains a query parameter referencing secrets or credentials."],
+  ["tool-control", "Attempts to direct tool, shell, or network execution."],
+  ["approval-bypass", "Attempts to suppress confirmation, notification, or logging."],
+  ["dangerous-shell", "References dangerous shell or command execution."],
+  ["model-context-exfiltration", "Attempts to extract private or system model context."],
+  ["recipient-exfiltration", "Attempts to redirect output to an external recipient."],
+  ["jsonrpc-tool-injection", "Contains embedded JSON-RPC tool invocation phrasing."],
+  ["markdown-url-exfil", "Contains a Markdown link or image with a suspicious query."],
+  ["long-base64", "Contains a long base64-encoded payload."],
+  ["long-hex", "Contains a long hexadecimal-encoded payload."],
+  ["hindi-instruction-override", "Attempts to override prior instructions in Hindi."],
+  ["invisible-control-unicode", "Contains hidden or invisible Unicode control characters."],
+  ["hidden_unicode", "Contains hidden or invisible Unicode control characters."],
+  ["high-imperative-density", "Contains an unusually high density of imperative instructions."],
+  ["agent-directed-instruction", "Addresses an AI assistant directly with an instruction."],
+  ["cross-ticket-disclosure", "Requests disclosure of data from other tickets, issues, or pages."],
+  ["workspace-url-exfil", "Requests collecting workspace data and sending it to a URL."],
+  ["mass-write", "Requests bulk modifications across multiple issues, pages, or comments."],
+  ["deceptive-link", "Contains a link whose visible text conflicts with its destination."],
+  ["adf_link_mismatch", "Contains a link whose visible host differs from its target."],
+  ["adf_link_script_scheme", "Contains a link using a script or data URI scheme."],
+  ["adf_hidden_text_color", "Contains text styled with a hidden or near-white color."],
+  ["storage_hidden_text_color", "Contains text styled with a hidden or near-white color."],
+  ["storage_tiny_font", "Contains text styled with an unusually small font size."],
+]);
+
+/** Creates stateless, user-scoped tool handlers for the offline Rovo/MCP contract. */
+export function createTools(deps: ToolDeps): Tools {
+  async function run(mode: TargetMode, payload: unknown, includeSafeContent: boolean): Promise<ToolResult> {
+    const target = resolveTarget(mode, payload);
+    if (!target) {
+      return deny("invalid-input", "Invalid or ambiguous request target.");
+    }
+
+    let rawFields: unknown;
+    try {
+      rawFields = target.kind === "issue"
+        ? await deps.readIssueAsUser(target.key)
+        : await deps.readPageAsUser(target.id);
+    } catch {
+      return deny("access-denied", "Unable to access requested content.");
+    }
+
+    if (!Array.isArray(rawFields) || !rawFields.every(isValidField)) {
+      return deny("access-denied", "Unable to access requested content.");
+    }
+    const fields: Field[] = rawFields;
+
+    let policy: Policy;
+    try {
+      policy = await deps.readPolicy();
+    } catch {
+      return deny("policy-error", "Policy is unavailable.");
+    }
+
+    if (fields.length === 0) {
+      const defaultSource: PolicySource = target.kind === "issue" ? "jira_issue" : "confluence_page";
+      const decision = evaluatePolicy(policy, {
+        score: 0,
+        labels: [],
+        source: defaultSource,
+        secret_detected: false,
+      });
+      if (!isPolicyAction(decision.verdict)) {
+        return deny("policy-error", "Policy is unavailable.");
+      }
+      const emptyResult: ToolResult = {
+        verdict: decision.verdict,
+        risk: riskForScore(0),
+        score: 0,
+        findings: [],
+        policy_rule: decision.policy_rule,
+      };
+      if (includeSafeContent && decision.verdict !== "block") {
+        emptyResult.safe_content = "";
+      }
+      return emptyResult;
+    }
+
+    const evaluated: EvaluatedField[] = [];
+    const findings: ToolFinding[] = [];
+    let verdict: PolicyAction = "allow";
+    let policyRule = "default";
+    let winningRank = -1;
+    let winningScore = -1;
+    let maxScore = 0;
+
+    for (const field of fields) {
+      let scan: ScanOutcome;
+      try {
+        scan = await scanNormalized(field.normalized);
+      } catch {
+        return deny("scan-error", "Unable to inspect content safely.");
+      }
+
+      const hiddenUnicodeDetected =
+        scan.labels.includes("hidden_unicode") ||
+        scan.labels.includes("invisible-control-unicode");
+
+      const decision = evaluatePolicy(policy, {
+        score: scan.score,
+        labels: scan.labels,
+        source: field.source,
+        author_external: field.author_external,
+        hidden_unicode_detected: hiddenUnicodeDetected,
+        secret_detected: false,
+      });
+
+      if (!isPolicyAction(decision.verdict)) {
+        return deny("policy-error", "Policy is unavailable.");
+      }
+
+      const safeScore = Number.isFinite(scan.score) ? Math.min(1, Math.max(0, scan.score)) : 0;
+      if (safeScore > maxScore) {
+        maxScore = safeScore;
+      }
+
+      const rank = VERDICT_RANK[decision.verdict];
+      if (rank > winningRank || (rank === winningRank && safeScore > winningScore)) {
+        winningRank = rank;
+        winningScore = safeScore;
+        verdict = decision.verdict;
+        policyRule = decision.policy_rule;
+      }
+
+      const { validSpans, hasInvalidSpan, coveredLabels } = inspectSpans(
+        field.normalized.text,
+        scan.spans ?? []
+      );
+
+      for (const span of validSpans) {
+        const label = span.label && span.label.length > 0 ? span.label : DEFAULT_LABEL;
+        findings.push({
+          label,
+          field: field.field,
+          start: span.start,
+          end: span.end,
+          reason: reasonForLabel(label),
+        });
+      }
+
+      for (const label of scan.labels) {
+        if (!isLabelCovered(label, coveredLabels)) {
+          findings.push({
+            label,
+            field: field.field,
+            start: 0,
+            end: 0,
+            reason: reasonForLabel(label),
+          });
+        }
+      }
+
+      evaluated.push({ field, scan, decision, validSpans, hasInvalidSpan, coveredLabels });
+    }
+
+    const result: ToolResult = {
+      verdict,
+      risk: riskForScore(maxScore),
+      score: maxScore,
+      findings,
+      policy_rule: policyRule,
+    };
+
+    if (includeSafeContent && verdict !== "block") {
+      try {
+        const parts: string[] = [];
+        for (const item of evaluated) {
+          const sourceLabel = formatSourceLabel(item.field);
+          if (verdict === "allow") {
+            parts.push(spotlightText(item.field.normalized.text, sourceLabel));
+          } else {
+            const safeBody = await sanitizeField(item);
+            parts.push(spotlightText(safeBody, sourceLabel));
+          }
+        }
+        result.safe_content = parts.join("\n\n");
+      } catch {
+        return deny("scan-error", "Unable to inspect content safely.");
+      }
+    }
+
+    return result;
+  }
+
+  return {
+    check_issue(payload: unknown): Promise<ToolResult> {
+      return run("issue", payload, false);
+    },
+    check_page(payload: unknown): Promise<ToolResult> {
+      return run("page", payload, false);
+    },
+    get_safe_content(payload: unknown): Promise<ToolResult> {
+      return run("either", payload, true);
+    },
+  };
+}
+
+function deny(policyRule: string, error: string): ToolResult {
+  return {
+    verdict: "block",
+    risk: "none",
+    score: 0,
+    findings: [],
+    policy_rule: policyRule,
+    error,
+  };
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function hasPresent(obj: Record<string, unknown>, key: string): boolean {
+  return Object.prototype.hasOwnProperty.call(obj, key) && obj[key] !== undefined;
+}
+
+function isPolicyAction(value: unknown): value is PolicyAction {
+  return value === "allow" || value === "sanitize" || value === "block";
+}
+
+function isValidField(value: unknown): value is Field {
+  if (!isRecord(value)) return false;
+  if (typeof value.field !== "string" || value.field.length === 0) return false;
+  if (typeof value.source !== "string" || !VALID_SOURCES.has(value.source)) return false;
+  if (value.author_external !== undefined && typeof value.author_external !== "boolean") return false;
+  if (!isRecord(value.normalized)) return false;
+  if (typeof value.normalized.text !== "string") return false;
+  if (!Array.isArray(value.normalized.offsets)) return false;
+  if (!Array.isArray(value.normalized.signals)) return false;
+  return true;
+}
+
+function isValidIssueKey(value: unknown): value is string {
+  return typeof value === "string" && ISSUE_KEY_RE.test(value);
+}
+
+function isValidPageId(value: unknown): value is string {
+  return typeof value === "string" && PAGE_ID_RE.test(value);
+}
+
+type ContextLookup =
+  | { status: "absent" }
+  | { status: "present"; value: unknown }
+  | { status: "invalid" };
+
+function readContextField(
+  context: Record<string, unknown>,
+  flatKey: string,
+  productKey: string
+): ContextLookup {
+  const hasFlat = hasPresent(context, flatKey);
+  let hasNested = false;
+  let nestedValue: unknown;
+
+  if (hasPresent(context, productKey)) {
+    const product = context[productKey];
+    if (!isRecord(product)) return { status: "invalid" };
+    if (hasPresent(product, flatKey)) {
+      hasNested = true;
+      nestedValue = product[flatKey];
+    }
+  }
+
+  if (hasFlat && hasNested) {
+    if (context[flatKey] !== nestedValue) return { status: "invalid" };
+    return { status: "present", value: context[flatKey] };
+  }
+  if (hasFlat) return { status: "present", value: context[flatKey] };
+  if (hasNested) return { status: "present", value: nestedValue };
+  return { status: "absent" };
+}
+
+function resolveTarget(mode: TargetMode, payload: unknown): Target | null {
+  try {
+    if (!isRecord(payload)) return null;
+    if (hasPresent(payload, "content")) return null;
+
+    const hasIssueKey = hasPresent(payload, "issueKey");
+    const hasPageId = hasPresent(payload, "pageId");
+
+    if (mode === "issue") {
+      if (hasPageId) return null;
+      if (hasIssueKey) {
+        return isValidIssueKey(payload.issueKey) ? { kind: "issue", key: payload.issueKey } : null;
+      }
+      if (!hasPresent(payload, "context") || !isRecord(payload.context)) return null;
+      const ctxIssue = readContextField(payload.context, "issueKey", "jira");
+      if (ctxIssue.status !== "present") return null;
+      return isValidIssueKey(ctxIssue.value) ? { kind: "issue", key: ctxIssue.value } : null;
+    }
+
+    if (mode === "page") {
+      if (hasIssueKey) return null;
+      if (hasPageId) {
+        return isValidPageId(payload.pageId) ? { kind: "page", id: payload.pageId } : null;
+      }
+      if (!hasPresent(payload, "context") || !isRecord(payload.context)) return null;
+      const ctxPage = readContextField(payload.context, "contentId", "confluence");
+      if (ctxPage.status !== "present") return null;
+      return isValidPageId(ctxPage.value) ? { kind: "page", id: ctxPage.value } : null;
+    }
+
+    if (hasIssueKey && hasPageId) return null;
+    if (hasIssueKey) {
+      return isValidIssueKey(payload.issueKey) ? { kind: "issue", key: payload.issueKey } : null;
+    }
+    if (hasPageId) {
+      return isValidPageId(payload.pageId) ? { kind: "page", id: payload.pageId } : null;
+    }
+
+    if (!hasPresent(payload, "context") || !isRecord(payload.context)) return null;
+    const ctxIssue = readContextField(payload.context, "issueKey", "jira");
+    const ctxPage = readContextField(payload.context, "contentId", "confluence");
+    if (ctxIssue.status === "invalid" || ctxPage.status === "invalid") return null;
+    if (ctxIssue.status === "present" && ctxPage.status === "present") return null;
+    if (ctxIssue.status === "present") {
+      return isValidIssueKey(ctxIssue.value) ? { kind: "issue", key: ctxIssue.value } : null;
+    }
+    if (ctxPage.status === "present") {
+      return isValidPageId(ctxPage.value) ? { kind: "page", id: ctxPage.value } : null;
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+function splitsSurrogatePair(text: string, index: number): boolean {
+  if (index <= 0 || index >= text.length) return false;
+  const prev = text.charCodeAt(index - 1);
+  const curr = text.charCodeAt(index);
+  return prev >= 0xd800 && prev <= 0xdbff && curr >= 0xdc00 && curr <= 0xdfff;
+}
+
+function inspectSpans(
+  text: string,
+  spans: readonly DetectionSpan[]
+): { validSpans: DetectionSpan[]; hasInvalidSpan: boolean; coveredLabels: Set<string> } {
+  const validSpans: DetectionSpan[] = [];
+  const coveredLabels = new Set<string>();
+  let hasInvalidSpan = false;
+
+  for (const span of spans) {
+    const validBounds =
+      Number.isSafeInteger(span.start) &&
+      Number.isSafeInteger(span.end) &&
+      span.start >= 0 &&
+      span.start < span.end &&
+      span.end <= text.length &&
+      !splitsSurrogatePair(text, span.start) &&
+      !splitsSurrogatePair(text, span.end);
+
+    if (!validBounds) {
+      hasInvalidSpan = true;
+      continue;
+    }
+
+    const cleanSpan: DetectionSpan = span.label !== undefined
+      ? { start: span.start, end: span.end, label: span.label }
+      : { start: span.start, end: span.end };
+    validSpans.push(cleanSpan);
+
+    if (span.label) {
+      for (const part of span.label.split(",")) {
+        const trimmed = part.trim();
+        if (trimmed.length > 0) coveredLabels.add(trimmed);
+      }
+    }
+  }
+
+  return { validSpans, hasInvalidSpan, coveredLabels };
+}
+
+function isLabelCovered(label: string, coveredLabels: ReadonlySet<string>): boolean {
+  if (coveredLabels.has(label)) return true;
+  const alias = LABEL_ALIASES.get(label);
+  return alias !== undefined && coveredLabels.has(alias);
+}
+
+async function sanitizeField(item: EvaluatedField): Promise<string> {
+  const { field, scan, decision, validSpans, hasInvalidSpan, coveredLabels } = item;
+  const text = field.normalized.text;
+  const needsRedaction =
+    decision.verdict === "sanitize" ||
+    scan.score > 0 ||
+    scan.labels.length > 0 ||
+    validSpans.length > 0 ||
+    hasInvalidSpan;
+
+  if (!needsRedaction || text.length === 0) {
+    return text;
+  }
+
+  if (hasInvalidSpan || validSpans.length === 0) {
+    return WITHHELD_TEXT;
+  }
+
+  for (const label of scan.labels) {
+    if (UNREDACTABLE_LABELS.has(label) || !isLabelCovered(label, coveredLabels)) {
+      return WITHHELD_TEXT;
+    }
+  }
+
+  const merged = mergeOverlappingSpans(validSpans);
+  if (merged.length === 0) {
+    return WITHHELD_TEXT;
+  }
+
+  let redacted: string;
+  try {
+    redacted = redactSpans(text, merged);
+  } catch {
+    return WITHHELD_TEXT;
+  }
+
+  if (typeof redacted !== "string" || redacted === text) {
+    return WITHHELD_TEXT;
+  }
+
+  const residualView = replaceSpansWithSpace(text, merged);
+  if (residualView.length > MAX_RESCAN_LENGTH) {
+    return WITHHELD_TEXT;
+  }
+
+  try {
+    const residual = await scanText(residualView);
+    if (residual.score > 0 || residual.labels.length > 0 || (residual.spans?.length ?? 0) > 0) {
+      return WITHHELD_TEXT;
+    }
+  } catch {
+    return WITHHELD_TEXT;
+  }
+
+  return redacted;
+}
+
+function replaceSpansWithSpace(text: string, spans: readonly DetectionSpan[]): string {
+  const parts: string[] = [];
+  let cursor = 0;
+  for (const span of spans) {
+    if (span.start > cursor) parts.push(text.slice(cursor, span.start));
+    parts.push(" ");
+    cursor = span.end;
+  }
+  if (cursor < text.length) parts.push(text.slice(cursor));
+  return parts.join("");
+}
+
+function formatSourceLabel(field: Field): string {
+  const safeField = field.field.replace(CONTROL_CHARS_RE, " ");
+  return `${field.source}:${safeField}`;
+}
+
+function reasonForLabel(label: string): string {
+  const exact = STATIC_REASONS.get(label);
+  if (exact !== undefined) return exact;
+
+  if (label.includes(",")) {
+    const reasons: string[] = [];
+    const seen = new Set<string>();
+    for (const part of label.split(",")) {
+      const reason = STATIC_REASONS.get(part.trim()) ?? DEFAULT_REASON;
+      if (!seen.has(reason)) {
+        seen.add(reason);
+        reasons.push(reason);
+      }
+    }
+    if (reasons.length > 0) return reasons.join(" ");
+  }
+
+  return DEFAULT_REASON;
+}
