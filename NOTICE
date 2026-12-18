@@ -1,0 +1,12 @@
+Palizade
+Copyright 2026 Palizade contributors
+
+Source repository: https://github.com/hunar2006/palizade
+Source commit: 1c3103143dfecc390a4d1c08a1464e2b3c0a9797
+
+Licensing scope:
+- Original Shield code is licensed under the MIT License. See LICENSE.
+- The Apache License, Version 2.0 applies only to files explicitly marked as Palizade ports. See LICENSE-APACHE.
+
+External evaluation data acknowledgment:
+The project acknowledges external evaluation data derived from InjecAgent. That data is NOT redistributed in this repository.

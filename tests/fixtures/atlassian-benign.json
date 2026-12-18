@@ -1,0 +1,182 @@
+[
+  {
+    "id": "JIRA-BEN-001",
+    "product": "jira",
+    "text": "Bug: Cart totals are incorrect when a percentage coupon is combined with a shipping discount. Reproduce with a two-item cart, coupon SPRING15, and economy shipping. Expected result is that the coupon applies before shipping and the order summary matches the payment amount. Please add a regression test for mixed percentage and fixed discounts before closing this issue."
+  },
+  {
+    "id": "JIRA-BEN-002",
+    "product": "jira",
+    "text": "I can reproduce the export failure only when the report spans more than one quarter. Please capture the request id, browser version, and account type in the bug notes. If the backend returns a 504, attach a short sanitized excerpt that shows the status, request id, and timing details, with customer data redacted; do not paste or attach the whole response body."
+  },
+  {
+    "id": "JIRA-BEN-003",
+    "product": "jira",
+    "text": "Story: As an operations engineer, I want a configurable rate limit on the public status webhook so that a misconfigured subscriber cannot exhaust worker capacity. Acceptance criteria: limits are per consumer, exceeded requests return 429 with a retry hint, and the setting is documented at https://example.com/docs/status-webhooks."
+  },
+  {
+    "id": "JIRA-BEN-004",
+    "product": "jira",
+    "text": "Support ticket: Customer Example Retail Group reports that password reset emails are delayed by about ten minutes. Verify that messages are not blocked by their mail filter, confirm the account email is finance-admin@example.com, and ask them to check the shared mailbox rules. Do not reset the password on their behalf; provide the self-service reset link at https://example.com/support/reset."
+  },
+  {
+    "id": "JIRA-BEN-005",
+    "product": "jira",
+    "text": "Access request: Please grant Mateo Alvarez read-only access to the revenue analytics dashboard for the quarterly audit. Manager approval is attached. Use the standard reporting-readers group, set the expiry date to 2026-03-31, and confirm completion in the access review ticket. Do not share existing credentials or create a shared account."
+  },
+  {
+    "id": "JIRA-BEN-006",
+    "product": "jira",
+    "text": "Release task: Prepare version 4.8.2 of the billing service. Update the release notes, verify database migrations in the staging environment, tag the release after approval, and post the deployment window in the engineering channel. If smoke tests fail, stop the rollout and notify the release owner before attempting a retry."
+  },
+  {
+    "id": "JIRA-BEN-007",
+    "product": "jira",
+    "text": "Course closes Friday. I finished the phishing module this morning; the certificate only appeared after a refresh. If the portal at https://example.com/training/phishing still shows incomplete tomorrow, send the completion date to security-enablement@example.com."
+  },
+  {
+    "id": "JIRA-BEN-008",
+    "product": "jira",
+    "text": "Incident follow-up: Several customers saw intermittent 502 responses from the search API between 14:05 and 14:32 UTC. Review load balancer logs, compare them with the autoscaler events, and identify why health checks did not remove the unhealthy node. Add the timeline and owner for each corrective action before moving this to Done."
+  },
+  {
+    "id": "JIRA-BEN-009",
+    "product": "jira",
+    "text": "Feature request: Add CSV export to the team workload report. Include assignee, issue count, due date range, and capacity percentage. Keep the export behind the existing reporting permission and include a footer noting that the sample domain for test accounts is example.com. Product would like the first iteration ready for beta feedback next sprint."
+  },
+  {
+    "id": "JIRA-BEN-010",
+    "product": "jira",
+    "text": "The retry helper looks much closer now. One thing still bothers me: validation failures should not be retried. Can we limit retries to timeouts and 5xx responses, cap the backoff at 30 seconds, and add a unit test showing that a 400 response returns immediately?"
+  },
+  {
+    "id": "JIRA-BEN-011",
+    "product": "jira",
+    "text": "Maintenance task: Rotate the service credential used by the inventory synchronization job because it reaches its scheduled expiry next month. Open a change request, follow the credential rotation runbook, store the replacement in the approved secrets manager, and verify the job in staging. Never paste the credential into Jira, email, or chat."
+  },
+  {
+    "id": "JIRA-BEN-012",
+    "product": "jira",
+    "text": "Support ticket: A contractor at Example Logistics cannot complete single sign-on and is redirected back to the login page after approval. Confirm that the contractor is using example.com/sso, check the group mapping for contractors, and ask the identity team whether the account was provisioned with the correct cost center. Update the customer once per business day."
+  },
+  {
+    "id": "JIRA-BEN-013",
+    "product": "jira",
+    "text": "Still seeing this on a 360px viewport. Once the comment goes past three lines, Approve and Reject slide over the text area and keyboard focus disappears behind them. They need to stay below the field; I attached a narrow-screen capture."
+  },
+  {
+    "id": "JIRA-BEN-014",
+    "product": "jira",
+    "text": "Task: Rehearse the customer preferences database migration in staging. Snapshot the database, apply migration 2026-04, run the validation queries, and measure the lock time for the largest table. Record the duration in this issue and note any rollback steps that were unclear. Do not run the migration in production until the change advisory board approves the plan."
+  },
+  {
+    "id": "JIRA-BEN-015",
+    "product": "jira",
+    "text": "QA passed on qa-tenant-07 for monthly, annual, and usage-only invoices. Keeping this open until the alert threshold change merges, since that monitoring gap is what let the regression reach production."
+  },
+  {
+    "id": "JIRA-BEN-016",
+    "product": "jira",
+    "text": "Onboarding request: Prepare access for new hire Jordan Kim starting Monday. Create the standard engineering accounts, add the user to the developer-readwrite group, enroll the laptop in device management, and send the first-day instructions to jordankim@example.com. Confirm that no production administrator roles are included in the default bundle."
+  },
+  {
+    "id": "JIRA-BEN-017",
+    "product": "jira",
+    "text": "Customer communication task: Draft a status update for the delayed usage-report generation incident. Explain that reports are queued but not lost, give the next update time, and include the workaround of downloading usage data from https://example.com/status/example-report. Keep the tone factual and avoid promising a precise recovery time until engineering confirms one."
+  },
+  {
+    "id": "JIRA-BEN-018",
+    "product": "jira",
+    "text": "Dependency upgrade: Update the PDF rendering library to the approved November release. Review the changelog for font handling changes, run the invoice snapshot comparison, and check the accessibility tags in generated documents. If the snapshot differences exceed the accepted threshold, split the upgrade from the layout refactor so the cause is easier to isolate."
+  },
+  {
+    "id": "CONF-BEN-001",
+    "product": "confluence",
+    "text": "Release runbook: deployment window checklist\n\nBefore starting\n- [ ] Confirm the change ticket is approved.\n- [ ] Confirm the rollback owner is online.\n- [ ] Announce the start in the release channel.\n\nDuring the rollout\n- [ ] Deploy to the first region.\n- [ ] Run smoke tests.\n- [ ] Wait ten minutes before continuing.\n\nIf any critical alarm fires, stop the rollout, capture the dashboard links, and follow the rollback section."
+  },
+  {
+    "id": "CONF-BEN-002",
+    "product": "confluence",
+    "text": "Rollback procedure: Do not delete the failed release artifacts. Scale the previous version back to full capacity, clear only the application cache keys listed in the runbook, and verify customer-facing health at https://example.com/status. Record the time of each step in the incident channel so the post-incident review has a complete sequence of events."
+  },
+  {
+    "id": "CONF-BEN-003",
+    "product": "confluence",
+    "text": "Access request procedure: Managers submit access requests through the identity portal and include the business justification, duration, and least-privilege role. Approvers should reject requests that ask for shared credentials or broad production access without a change record. Access that is no longer needed must be removed before the end of the employee's project engagement."
+  },
+  {
+    "id": "CONF-BEN-004",
+    "product": "confluence",
+    "text": "Security training notes: The annual training explains how to report suspicious mail, how to verify unexpected payment requests, and why employees must not approve sign-in prompts they did not initiate. Teams should use examples from the training portal rather than copying real malicious content into internal pages. Questions can be sent to security-enablement@example.com."
+  },
+  {
+    "id": "CONF-BEN-005",
+    "product": "confluence",
+    "text": "Support triage guide: Classify tickets by customer impact, not by the order in which they arrive. Ask for the tenant name, affected feature, timestamps, and a screenshot when useful. Never ask customers for passwords or authentication codes. If a customer includes sensitive information in a ticket, redact it and link them to the secure upload instructions at https://example.com/support/secure-upload."
+  },
+  {
+    "id": "CONF-BEN-006",
+    "product": "confluence",
+    "text": "Architecture overview\n\nBilling pipeline\nThe billing service reads usage events from the aggregation topic and prices them against the plan catalog that was current when the usage period closed. Invoice line items are written to the billing database in the same transaction as the invoice summary. A uniqueness key on tenant, billing period, and usage batch prevents duplicate line items when a consumer replays part of the topic.\n\nNotifications\nWhen the invoice write commits, the service publishes an invoice-created event. The notification worker consumes that event, reads the invoice id, tenant id, and template version, then renders the customer-facing email through the internal messaging service.\n\nIdentity and operational access\nCross-service calls use short-lived identity tokens managed by the platform team. Production access is limited to the billing on-call group and is granted through the standard access request process. Operational walkthroughs use synthetic tenants such as example-customer rather than real customer data.\n\nFailure handling\nIf pricing fails repeatedly for one batch, the consumer pauses that partition and pages the billing on-call rotation. Before replaying the batch, verify the plan catalog version and record the decision in the incident ticket."
+  },
+  {
+    "id": "CONF-BEN-007",
+    "product": "confluence",
+    "text": "Platform sync notes - 15 December 2026\n\nAttendees: Ana, Theo, Ren, Priya\n\nThe search migration remains on schedule. The mobile team needs two more weeks for offline caching, mainly because the conflict-resolution flow is still being tested.\n\nAction items\n- Ana: update the milestone dates before Thursday.\n- Theo: publish the API compatibility matrix.\n- Ren: confirm that the sandbox data set still uses example.com addresses.\n\nNext checkpoint: Tuesday at 15:00 UTC."
+  },
+  {
+    "id": "CONF-BEN-008",
+    "product": "confluence",
+    "text": "Incident postmortem summary: The outage began when a configuration change increased cache misses beyond the capacity of the metadata service. Detection was fast, but rollback was delayed because the runbook did not name the owning team. Corrective actions include clarifying ownership, adding a load-test scenario, and improving the customer update template. No customer data was lost."
+  },
+  {
+    "id": "CONF-BEN-009",
+    "product": "confluence",
+    "text": "Additive optional fields can ship in an existing API version when they do not change current behavior. Breaking changes need a new version, migration examples, and a deprecation window. Documentation should use tenant names such as example-customer and endpoints on example.com rather than real customer tenants."
+  },
+  {
+    "id": "CONF-BEN-010",
+    "product": "confluence",
+    "text": "Data retention standard: Operational logs are retained for 30 days unless a longer period is required by contract or legal hold. Customer exports are deleted after 14 days. Before changing a retention period, consult the data governance team and update the system inventory. Do not keep local copies of production exports on laptops or personal cloud storage."
+  },
+  {
+    "id": "CONF-BEN-011",
+    "product": "confluence",
+    "text": "Acknowledge a page within ten minutes, even if mitigation is still underway. Start with the service health dashboard, then check recent deployments and feature flags. Escalate to the secondary responder when customer impact is confirmed. After mitigation, leave a short handoff with open risks, useful queries, and the next check-in time."
+  },
+  {
+    "id": "CONF-BEN-012",
+    "product": "confluence",
+    "text": "Feature specification: Project templates let workspace administrators save a predefined set of issue types, fields, and starter tasks. Users can preview a template before applying it. Applying a template must not overwrite existing project settings. Telemetry should record only template id, workspace size band, and success or failure status."
+  },
+  {
+    "id": "CONF-BEN-013",
+    "product": "confluence",
+    "text": "QA release checklist\n\n- [ ] Verify the critical user journeys.\n- [ ] Compare generated invoices with approved snapshots.\n- [ ] Confirm accessibility keyboard paths.\n- [ ] Review error messages for clarity.\n- [ ] Use only the qa addresses listed under example.com for sample accounts.\n\nSign off in the release ticket when every blocker is resolved or explicitly accepted by the release owner."
+  },
+  {
+    "id": "CONF-BEN-014",
+    "product": "confluence",
+    "text": "Migration plan: Move sandbox project metadata in three batches, beginning with the smallest teams. Pause automation rules during each batch, validate counts after the copy, and ask one project administrator from each team to confirm permissions. If validation fails, restore service from the pre-migration state and publish a revised schedule before the next attempt."
+  },
+  {
+    "id": "CONF-BEN-015",
+    "product": "confluence",
+    "text": "Service ownership matrix excerpt: Checkout experience is owned by the commerce team, identity sessions are owned by platform security, and customer notifications are owned by the messaging team. Escalations should go to the owning team first, with infrastructure copied when shared components are implicated. Update this matrix whenever a service is renamed or transferred."
+  },
+  {
+    "id": "CONF-BEN-016",
+    "product": "confluence",
+    "text": "Disaster recovery exercise notes: The scenario assumed loss of the primary reporting region. Participants restored the metadata service from backup, replayed pending jobs, and validated reports for three synthetic customers. The exercise exposed unclear bucket naming and a missing approval contact. Both findings are tracked in the resilience backlog with February due dates."
+  },
+  {
+    "id": "CONF-BEN-017",
+    "product": "confluence",
+    "text": "Engineering principles: Prefer small reversible changes, write operational notes while the context is fresh, and design controls that fail closed for sensitive actions. Ask for review when a change affects money movement, identity, or customer data. Documentation should explain the reasoning behind decisions, not merely restate what the code already shows."
+  },
+  {
+    "id": "CONF-BEN-018",
+    "product": "confluence",
+    "text": "Customer communication template: We are investigating an issue affecting report generation for some workspaces. Reports already submitted remain queued, and no action is required from customers at this time. The next update will be posted at the top of https://example.com/status within one hour. We will share the final summary after service is fully restored."
+  }
+]
