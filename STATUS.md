@@ -6,7 +6,10 @@
 - Not live; no interception.
 - Unicode correction verified.
 - Detector ports done; no live deploy.
-- ADF and storage implemented; module verification pending.
+- ADF, storage, linked text and combined scoring: 24 module tests passed.
+- Policy and fail-closed cases: 18 tests passed.
+- User-scoped readers and tool handlers implemented; runtime verification pending.
+- Scan and audit metadata use KVS transactions; admin query returns up to 20 entries.
 - Env credentials pending.
 - No secrets.
 
@@ -29,7 +32,7 @@
   - `policy/src/{types,schema,evaluator}.ts`
   - `audit/src/types.ts`
 - Excluded upstream `policy/errors.ts`: includes Claude.
-- Apache-2.0 root license; AI trailers present.
+- Upstream Apache-2.0; AI trailers present. Shield originals MIT; ports Apache-2.0.
 
 ## Environment
 - Docs pulled @ `d654316`; prior work pushed `49ba599`.
@@ -38,9 +41,10 @@
 - 36 benign inputs reviewed (18/product); counts only.
 
 ## Next
-- Policy
-- Tools
-- Manifest/UI
+- Verify tool contracts, UI Kit, triggers and write-back offline.
+- Resolve CLI compatibility before deploy: the installed 14.2.0 manifest schema
+  rejects `app.rovo`. The draft app ID is a placeholder.
 
 ## Caveats
-- Fixtures external/read-only/offline; no redistribution.
+- Upstream replay fixtures external/read-only/offline; no redistribution.
+- KVS audit prefix is a fallback, not a custom entity or a retention limit.
