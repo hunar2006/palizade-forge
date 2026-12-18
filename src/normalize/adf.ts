@@ -39,6 +39,7 @@ export function normalizeAdf(doc: unknown): Normalized {
   let text = "";
   const offsets: Offset[] = [];
   const signals: Signal[] = [];
+  const linkTargets: Array<{ href: string; path: string; signals: Signal[] }> = [];
   let nodes = 0;
   // Link run currently open: adjacent text nodes with the same href share one run.
   let link: { href: string; path: string; start: number } | null = null;
@@ -59,11 +60,11 @@ export function normalizeAdf(doc: unknown): Normalized {
     const visible = text.slice(start, end);
     const shown = host(visible);
     const target = host(href);
-    if (shown && shown !== target) signals.push({ start, end, label: "adf_link_mismatch", score: 0.9 });
-    if (/^\s*(?:javascript|data|vbscript):/i.test(href)) signals.push({ start, end, label: "adf_link_script_scheme", score: 0.9 });
-    push(" <", null);
-    push(href, path);
-    push(">", null);
+    const linkSignals: Signal[] = [];
+    if (shown && shown !== target) linkSignals.push({ start, end, label: "adf_link_mismatch", score: 0.9 });
+    if (/^\s*(?:javascript|data|vbscript):/i.test(href)) linkSignals.push({ start, end, label: "adf_link_script_scheme", score: 0.9 });
+    signals.push(...linkSignals);
+    linkTargets.push({ href, path, signals: linkSignals });
   };
 
   const walk = (node: unknown, path: string, depth: number): void => {
@@ -126,6 +127,17 @@ export function normalizeAdf(doc: unknown): Normalized {
 
   if (!isObj(doc) || doc.type !== "doc" || !Array.isArray(doc.content)) fail("not an ADF doc");
   walk(doc, "", 0);
+  // Keep the visible text contiguous and give each target its own mapped span.
+  for (const { href, path, signals: linkSignals } of linkTargets) {
+    sep();
+    push("<", null);
+    const start = text.length;
+    push(href, path);
+    if (href.length > 0) {
+      for (const signal of linkSignals) signals.push({ ...signal, start, end: text.length });
+    }
+    push(">", null);
+  }
   while (text.endsWith("\n") && offsets[offsets.length - 1] === null) {
     text = text.slice(0, -1);
     offsets.pop();
