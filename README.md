@@ -6,7 +6,11 @@ clients can request a check or a policy-filtered copy of an item. Shield cannot
 intercept direct reads by other tools or agents.
 
 **Deployed to development; live site testing pending.** See [STATUS.md](STATUS.md) for deployment
-progress and [judge testing](docs/judge-testing.md) for the draft install path.
+progress and [judge testing](docs/judge-testing.md) for the install and test path.
+
+Submission material: [demo content](docs/demo-content.md), [video script](docs/video-script.md),
+[Devpost draft](docs/devpost.md), and a [SKILL.md](skills/palizade-shield/SKILL.md) that tells
+third party MCP agents to check content with Shield before using it.
 
 ## Detection results
 
