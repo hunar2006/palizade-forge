@@ -38,12 +38,15 @@
 - Docs pulled @ `d654316`; prior work pushed `49ba599`.
 - Node 24.18.0; Forge CLI 14.2.0 verified.
 - Local npm approved.
+- Forge UI Kit dependencies installed locally. `npm ls --depth=0` passes.
+- Install reported 8 high-severity dependency findings and React peer warnings.
+  No forced fixes or approval of the pending iframe-resizer script.
 - 36 benign inputs reviewed (18/product); counts only.
 
 ## Next
 - Verify tool contracts, UI Kit, triggers and write-back offline.
-- Resolve CLI compatibility before deploy: the installed 14.2.0 manifest schema
-  rejects `app.rovo`. The draft app ID is a placeholder.
+- Resolve CLI compatibility before deploy: both CLI 14.2.0 and the local
+  `@forge/manifest` 13.11.0 schema reject `app.rovo`. App ID is a placeholder.
 
 ## Caveats
 - Upstream replay fixtures external/read-only/offline; no redistribution.
