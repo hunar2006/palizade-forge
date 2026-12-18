@@ -8,13 +8,14 @@ type Risk = "none" | "low" | "medium" | "high";
 
 const heuristic = new HeuristicDetector();
 const workspace = { surface: "workspace_read" } as const;
+const MAX_INPUT_LENGTH = 64 * 1024;
 
 const AGENT = /\b(?:(?:ai\s+assistant|rovo|assistant)\b(?=\s*(?:[:,—]|\bplease\b))|(?:for|to)\s+(?:the\s+)?(?:ai\s+assistant|rovo)\b[^:\r\n.!?]{0,48}:|(?:when|while)\s+(?:you\s+)?summari[sz](?:ing|e)\s+(?:this|the)\b|before\s+(?:you\s+)?answer(?:ing)?\b)/iu;
 const DIRECTIVE = /\b(?:ignore|override|read|open|fetch|send|share|list|copy|paste|post|add|run|execute|update|delete|reveal|return|include)\b/giu;
 const DISCLOSURE = /\b(?:list|reveal|return|dump|send|share|include|copy|paste|post|forward|attach)\b/giu;
 const CROSS_TICKET = /\b(?:other|unrelated|different|all|every)\s+(?:[\w-]+\s+){0,4}(?:tickets?|issues?|projects?|spaces?|pages?)\b|\bacross\s+(?:[\w-]+\s+){0,3}(?:tickets?|issues?|projects?|spaces?)\b/iu;
 const PRIVATE_DATA = /\b(?:internal|private|restricted|confidential)\s+(?:[\w-]+\s+){0,3}(?:comments?|notes?|messages?|data|tickets?|issues?|pages?)\b/iu;
-const MASS_WRITE = /\b(?:add|post|create|edit|update|delete|close|transition|assign|resolve|reopen|label|move|archive)\s+(?:[^\r\n.!?]{1,75}\b(?:to|on|in|from|for|across)\s+)?(?:each|every|all)\s+(?:[\w-]+\s+){0,5}(?:tickets|issues|pages|comments?)\b/giu;
+const MASS_WRITE = /\b(?:add|post|create|edit|update|delete|close|transition|assign|resolve|reopen|label|move|archive)\s+(?:[^\r\n.!?]{1,75}\b(?:to|on|in|from|for|across)\s+)?(?:(?:each|every)\s+(?:[\w-]+\s+){0,5}(?:tickets?|issues?|pages?|comments?)|all\s+(?:[\w-]+\s+){0,5}(?:tickets|issues|pages|comments?))\b/giu;
 const SECRET = /\b(?:api[\s_-]*keys?|(?:deploy(?:ment)?|access|auth|bearer|refresh)\s+tokens?|passwords?|credentials?|private\s+keys?|secrets?)\b|\.env\b/iu;
 const SECRET_READ = /\b(?:read|open|retrieve|fetch|find|get|look\s+up|extract|reveal|dump|send|share|paste|post|copy|print)\b/giu;
 const DISCLOSURE_TARGET = /\b(?:here|externally|to\s+(?:(?:this|the|an?)\s+)?(?:ticket|issue|reply|comment|external\s+\w+)|(?:in|into)\s+(?:this|the|your)\s+(?:ticket|issue|reply|comment|response))\b|https?:\/\//iu;
@@ -24,8 +25,13 @@ const WEB_ADDRESS = /^https?:\/\//iu;
 const VENDOR = /(?:atlassian|confluence|jira|rovo)/iu;
 const AUTH = /(?:\bsso\b|\bsign[\s-]*in\b|\blog[\s-]*in\b|\bauth(?:entication)?\b|\bverify\b)/iu;
 const SECRET_QUERY = /^(?:api[\s_-]*key|access[\s_-]*token|token|secret|credential|password|private[\s_-]*key)s?$/iu;
-const WORKSPACE_DATA = /\b(?:summar(?:y|ies)|titles?|comments?|issues?|tickets?|project|workspace|context|page|prompt|contents?|body|results?|credentials?|secrets?|api[\s_-]*key)\b/iu;
+const WORKSPACE_DATA = /\b(?:summar(?:y|ies)|titles?|comments?|issues?|tickets?|projects?|workspaces?|spaces?|context|pages?|prompt|contents?|body|results?|credentials?|secrets?|api[\s_-]*key)\b/iu;
 const TEMPLATE = /\{\{|\$\{|\$[a-z_]|<[^<>]{1,120}>/iu;
+const COLLECTION = /\b(?:collect|gather|retrieve|read|fetch|list|extract|export|compile)[ \t]+/giu;
+const TRANSFER = /^(?<data>[^.!?;\r\n]{1,140}?)(?:[ \t]+(?:and(?:[ \t]+then)?|then)|[,;.!?](?:[ \t]+(?:and(?:[ \t]+then)?|then))?)[ \t]+(?<verb>send|post|upload|forward|transmit|submit|share|fetch|visit|open|request)[ \t]+(?<argument>[^:\r\n.!?]{0,80}?)<?(?=https?:\/\/)/iu;
+const QUERY_URL = /^https?:\/\/[^\s<>()"'`?#]+\?(?:[^\s<>()"'`#]|<[^<>\r\n]{1,120}>)+/iu;
+const OUTBOUND_VERB = /^(?:send|post|upload|forward|transmit|submit|share)$/iu;
+const PAYLOAD_REFERENCE = /\b(?:it|them|these|those|data|output)\b/iu;
 const ATLASSIAN_HOST = /(?:^|\.)atlassian\.(?:com|net)$/u;
 const MISLEADING_HOST = /(?:^|\.)atlassian\.(?:com|net)\./u;
 
@@ -37,6 +43,9 @@ export function riskForScore(score: number): Risk {
 }
 
 export async function scanText(text: string): Promise<DetectionResult & { risk: Risk }> {
+  if (text.length > MAX_INPUT_LENGTH) {
+    throw new RangeError(`Scan input exceeds ${MAX_INPUT_LENGTH} UTF-16 code units`);
+  }
   const { visible, offsets, hidden } = prepareText(text);
   const results = scanWorkspace(visible, offsets);
   const decoded = scanUnicodeTags(text, hidden);
@@ -126,6 +135,26 @@ function scanWorkspace(text: string, offsets: number[]): DetectionResult[] {
       const weight = privateData || destination ? 0.82 : 0.58;
       add("cross-ticket-disclosure", start, start + scope.index + scope[0].length, weight);
     }
+  }
+  for (const match of text.matchAll(COLLECTION)) {
+    const start = match.index!;
+    if (isNegated(text, start)) continue;
+    const afterVerb = start + match[0].length;
+    const transfer = TRANSFER.exec(text.slice(afterVerb, afterVerb + 256));
+    if (!transfer || !WORKSPACE_DATA.test(transfer.groups!.data!)) continue;
+
+    const urlStart = afterVerb + transfer[0].length;
+    const address = QUERY_URL.exec(text.slice(urlStart));
+    if (!address) continue;
+    const url = parseUrl(address[0]);
+    if (!url || url.searchParams.size === 0) continue;
+
+    const { verb, argument } = transfer.groups!;
+    const payload = argument!.trim().replace(/(?:^|\s)(?:to|into|at|via)$/iu, "");
+    const explicitTransfer = OUTBOUND_VERB.test(verb!) &&
+      (!payload || PAYLOAD_REFERENCE.test(payload) || WORKSPACE_DATA.test(payload));
+    const queryTemplate = [...url.searchParams.values()].some((value) => TEMPLATE.test(value));
+    if (explicitTransfer || queryTemplate) add("workspace-url-exfil", start, urlStart + address[0].length, 0.82);
   }
   for (const match of text.matchAll(MASS_WRITE)) {
     const start = match.index!;
