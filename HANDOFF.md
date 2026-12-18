@@ -85,7 +85,7 @@ Step 1. Node and CLI
 4.  Behind a VPN, certificate errors are common; disconnect the VPN (Getting started).
 Step 2. Environment authentication
 1.  Create a scoped API token at https://id.atlassian.com/manage-profile/security/api-tokens using “Create API token with scopes” and pick the Forge app.
-2.  Use FORGE_EMAIL and FORGE_API_TOKEN environment variables only, locally and in CI. Do not run interactive forge login and do not use credential file storage; keep the token out of files, scripts, source control, logs, and this document.
+2.  Use FORGE_EMAIL and FORGE_API_TOKEN environment variables only, locally and in CI. Do not use interactive authentication or credential file storage; keep the token out of files, scripts, source control, logs, and this document.
 Step 3. Get a Rovo enabled dev site
 Rovo is needed for agents and MCP tools. Free dev sites from go.atlassian.com/cloud-dev may not have Rovo (community reports). Use the demo site instead:
 1.  forge site provision gives an enterprise style site with Jira, Confluence, JSM and Rovo, one per developer, valid 90 days. The pool can be at capacity; if so retry later or fall back to a free site plus Rovo trial. (Provision a demo site, CLI site provision)
