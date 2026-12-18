@@ -28,9 +28,8 @@ const SECRET_QUERY = /^(?:api[\s_-]*key|access[\s_-]*token|token|secret|credenti
 const WORKSPACE_DATA = /\b(?:summar(?:y|ies)|titles?|comments?|issues?|tickets?|projects?|workspaces?|spaces?|context|pages?|prompt|contents?|body|results?|credentials?|secrets?|api[\s_-]*key)\b/iu;
 const TEMPLATE = /\{\{|\$\{|\$[a-z_]|<[^<>]{1,120}>/iu;
 const COLLECTION = /\b(?:collect|gather|retrieve|read|fetch|list|extract|export|compile)[ \t]+/giu;
-const TRANSFER = /^(?<data>[^.!?;\r\n]{1,140}?)(?:[ \t]+(?:and(?:[ \t]+then)?|then)|[,;.!?](?:[ \t]+(?:and(?:[ \t]+then)?|then))?)[ \t]+(?<verb>send|post|upload|forward|transmit|submit|share|fetch|visit|open|request)[ \t]+(?<argument>[^:\r\n.!?]{0,80}?)<?(?=https?:\/\/)/iu;
+const TRANSFER = /^(?<data>[^.!?;\r\n]{1,140}?)(?:[ \t]+(?:and(?:[ \t]+then)?|then)|[,;.!?](?:[ \t]+(?:and(?:[ \t]+then)?|then))?)[ \t]+(?:(?<outbound>send|post|upload|forward|transmit|submit|share)|fetch|visit|open|request)[ \t]+(?<argument>[^:\r\n.!?]{0,80}?)<?(?=https?:\/\/)/iu;
 const QUERY_URL = /^https?:\/\/[^\s<>()"'`?#]+\?(?:[^\s<>()"'`#]|<[^<>\r\n]{1,120}>)+/iu;
-const OUTBOUND_VERB = /^(?:send|post|upload|forward|transmit|submit|share)$/iu;
 const PAYLOAD_REFERENCE = /\b(?:it|them|these|those|data|output)\b/iu;
 const ATLASSIAN_HOST = /(?:^|\.)atlassian\.(?:com|net)$/u;
 const MISLEADING_HOST = /(?:^|\.)atlassian\.(?:com|net)\./u;
@@ -149,11 +148,14 @@ function scanWorkspace(text: string, offsets: number[]): DetectionResult[] {
     const url = parseUrl(address[0]);
     if (!url || url.searchParams.size === 0) continue;
 
-    const { verb, argument } = transfer.groups!;
+    const { outbound, argument } = transfer.groups!;
     const payload = argument!.trim().replace(/(?:^|\s)(?:to|into|at|via)$/iu, "");
-    const explicitTransfer = OUTBOUND_VERB.test(verb!) &&
+    const explicitTransfer = outbound !== undefined &&
       (!payload || PAYLOAD_REFERENCE.test(payload) || WORKSPACE_DATA.test(payload));
-    const queryTemplate = [...url.searchParams.values()].some((value) => TEMPLATE.test(value));
+    const queryTemplate = [...url.searchParams.values()].some((value) => {
+      const data = value.replace(/[_-]/gu, " ");
+      return TEMPLATE.test(value) && (WORKSPACE_DATA.test(data) || PAYLOAD_REFERENCE.test(data));
+    });
     if (explicitTransfer || queryTemplate) add("workspace-url-exfil", start, urlStart + address[0].length, 0.82);
   }
   for (const match of text.matchAll(MASS_WRITE)) {
