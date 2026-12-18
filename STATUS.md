@@ -1,20 +1,23 @@
 # STATUS — Dec 18 IST
 
 ## Now
-- Detector `3700d50`; tests `e93d9fc`: 7 passed.
+- Final tuned text-only scan `34d08cd`; Vitest detector module: 5 passed.
 - `workspace_read` text only.
 - Not live; no interception.
 - Unicode correction verified.
 - Detector ports done; no live deploy.
+- ADF and storage implemented; module verification pending.
 - Env credentials pending.
 - No secrets.
 
 ## Detector
 - Thresholds: flagged >=.25; high >=.75.
-- Seeds: 8/10 flagged, 6 high; missed 02+08.
+- Author-written in-sample seeds: 10/10 flagged, 8 high.
+- Baseline `3700d50`: 8/10 flagged, 6 high.
 - Upstream attacks: 25/50 flagged, 5 high; all 25 indirect missed.
-- Upstream benign false flags: 0/25, 0 high.
 - Original benign: 2/36 flagged, 0 high.
+- Replay benign: 0/25 flagged, 0 high.
+- No pooled metrics.
 - Input smoke passed: 50/25 counts+hashes.
 - Perf not measured; no cuts.
 
@@ -35,7 +38,6 @@
 - 36 benign inputs reviewed (18/product); counts only.
 
 ## Next
-- Normalizers
 - Policy
 - Tools
 - Manifest/UI
