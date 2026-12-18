@@ -4,7 +4,9 @@
 - Final tuned text-only scan `34d08cd`; Vitest detector module: 5 passed.
 - `workspace_read` text only.
 - Development 2.0.0 installed in Jira on the Forge demo site (CLI confirmed).
-  This is not a production release. MCP activation and Confluence installation pending.
+  This is not a production release. The admin screenshot shows "Expose tools
+  to MCP-compatible apps" enabled before Confluence installation. Individual
+  tool discovery and invocation have not yet been verified.
 - Unicode correction verified.
 - Detector ports done; no interception of direct reads.
 - ADF, storage, linked text and combined scoring: 24 module tests passed.
@@ -67,8 +69,8 @@
 - 36 benign inputs reviewed (18/product); counts only.
 
 ## Next
-- Enable all three Palizade Shield tools under Connected apps in Atlassian
-  Administration before installing Confluence on the same demo site.
+- Install Confluence on the same demo site, then recheck MCP exposure and
+  verify all three tools.
 - Verify UI Kit, action permissions, event delivery and write-back on that site.
 - Kept `app.rovo`: tag, description and keyword list match the
   [manifest reference](https://developer.atlassian.com/platform/forge/manifest-reference/#rovo-metadata).
