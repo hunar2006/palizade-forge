@@ -18,8 +18,9 @@
 - Demo provisioning reached RUNNING. Jira opened after invite acceptance;
   the CLI watcher lost authentication before confirming completion. This
   was not a pool-capacity error. Rovo and Confluence access remain unverified.
-- Registration returned NOT_LOGGED_IN. No app ID assigned, deployment,
-  installation or live seeding yet.
+- Palizade Shield registered successfully from the user's PowerShell session.
+  Forge assigned the manifest ID and created development, staging and production.
+  Post-registration lint started; result pending. No deployment, install or live seeds yet.
 - No secrets.
 
 ## Detector
@@ -59,8 +60,8 @@
 - 36 benign inputs reviewed (18/product); counts only.
 
 ## Next
-- Confirm the existing site, register the app once, then lint with the assigned
-  ID, deploy and install Jira. Enable MCP before Confluence.
+- Confirm lint and the existing demo site, deploy and install Jira. Enable MCP
+  before Confluence. Do not register the app again.
 - Verify UI Kit, action permissions, event delivery and write-back on that site.
 - Kept `app.rovo`: tag, description and keyword list match the
   [manifest reference](https://developer.atlassian.com/platform/forge/manifest-reference/#rovo-metadata).
