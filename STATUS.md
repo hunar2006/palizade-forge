@@ -13,9 +13,13 @@
 - Tool contracts: 22 tests passed. Reader, trigger and write-back tests use mocks.
 - Jira panel, Confluence byline and admin UI implemented; not verified on a site.
 - Scan and audit metadata use KVS transactions; admin query returns up to 20 entries.
-- CLI 16.2.0: `forge whoami` failed in PowerShell and Git Bash.
-  `forge lint` stopped at `NOT_LOGGED_IN` before validating the manifest.
-  No site provisioned, app registered, deployment, install or live seeding this run.
+- CLI 16.2.0: interactive PowerShell login succeeded; authenticated lint
+  rejected the all-zero placeholder app ID, not the Rovo metadata.
+- Demo provisioning reached RUNNING. Jira opened after invite acceptance;
+  the CLI watcher lost authentication before confirming completion. This
+  was not a pool-capacity error. Rovo and Confluence access remain unverified.
+- Registration returned NOT_LOGGED_IN. No app ID assigned, deployment,
+  installation or live seeding yet.
 - No secrets.
 
 ## Detector
@@ -55,8 +59,8 @@
 - 36 benign inputs reviewed (18/product); counts only.
 
 ## Next
-- Confirm CLI authentication, lint, provision the demo site, register the app
-  (ID still a placeholder), deploy and install Jira. Enable MCP before Confluence.
+- Confirm the existing site, register the app once, then lint with the assigned
+  ID, deploy and install Jira. Enable MCP before Confluence.
 - Verify UI Kit, action permissions, event delivery and write-back on that site.
 - Kept `app.rovo`: tag, description and keyword list match the
   [manifest reference](https://developer.atlassian.com/platform/forge/manifest-reference/#rovo-metadata).
