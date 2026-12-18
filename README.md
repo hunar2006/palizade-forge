@@ -5,7 +5,7 @@ issues and Confluence pages. The panel and byline show findings. Rovo and MCP
 clients can request a check or a policy-filtered copy of an item. Shield cannot
 intercept direct reads by other tools or agents.
 
-**Offline verification only.** See [STATUS.md](STATUS.md) for deployment
+**Deployed to development; live site testing pending.** See [STATUS.md](STATUS.md) for deployment
 progress and [judge testing](docs/judge-testing.md) for the draft install path.
 
 ## Detection results

@@ -3,9 +3,9 @@
 ## Now
 - Final tuned text-only scan `34d08cd`; Vitest detector module: 5 passed.
 - `workspace_read` text only.
-- Not live; no interception.
+- Development deployment succeeded (2.0.0). Site installation and live tests pending.
 - Unicode correction verified.
-- Detector ports done; no live deploy.
+- Detector ports done; no interception of direct reads.
 - ADF, storage, linked text and combined scoring: 24 module tests passed.
 - Policy and fail-closed cases: 18 tests passed.
 - Offline full suite: 87/87 passed in 13 files, single worker, pinned replay enabled.
@@ -24,8 +24,9 @@
 - `5071efa`: reproduced the failure using Forge CLI 16.2.0's webpack loader.
   Enabled emit for packaging and removed `.js` suffixes from local TS imports.
   Local backend and three UI Kit entries compiled (UI minification skipped).
-  `tsc --noEmit` and 87/87 tests passed. Agent shell lacks the interactive
-  terminal's authentication. No successful upload, install or live seeds yet.
+  `tsc --noEmit` and 87/87 tests passed. The authenticated PowerShell retry
+  passed lint, packaging, upload, manifest validation and deployment.
+  Forge reported Runs on Atlassian eligibility for this development version.
 - No secrets.
 
 ## Detector
@@ -65,8 +66,7 @@
 - 36 benign inputs reviewed (18/product); counts only.
 
 ## Next
-- Retry `forge deploy -e development` in the authenticated PowerShell session,
-  confirm the existing demo site and install Jira. Enable MCP
+- Install Jira on the Forge demo site with `forge install --demo-site -p Jira -e development`. Enable MCP
   before Confluence. Do not register the app again.
 - Verify UI Kit, action permissions, event delivery and write-back on that site.
 - Kept `app.rovo`: tag, description and keyword list match the
