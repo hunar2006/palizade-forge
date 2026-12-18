@@ -160,3 +160,19 @@ describe('normalizeStorage', () => {
     expect(() => normalizeStorage(storage)).toThrow();
   });
 });
+
+describe("deceptive links", () => {
+  it("flags a Confluence link whose sign in text points to a lookalike host", () => {
+    const out = normalizeStorage('<p>Sign in through the <a href="https://atlassian-sso.example.com/login">Confluence SSO page</a> first.</p>');
+    const signal = out.signals.find((s) => s.label === "storage_deceptive_link");
+    expect(signal).toBeDefined();
+    expect(out.text.slice(signal!.start, signal!.end)).toBe("Confluence SSO page");
+  });
+
+  it("does not flag ordinary links to Atlassian or unrelated sites", () => {
+    const out = normalizeStorage(
+      '<p><a href="https://demo.atlassian.net/wiki/spaces/DEMO">Confluence space</a> and <a href="https://docs.example.com/guide">setup guide</a></p>',
+    );
+    expect(out.signals).toEqual([]);
+  });
+});

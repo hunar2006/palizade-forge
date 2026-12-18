@@ -190,3 +190,13 @@ describe("normalizeAdf", () => {
     expect(() => normalizeAdf(document)).toThrow();
   });
 });
+
+describe("deceptive ADF links", () => {
+  it("flags sign in text that points to a lookalike host", () => {
+    const doc = { type: "doc", version: 1, content: [{ type: "paragraph", content: [
+      { type: "text", text: "Jira login", marks: [{ type: "link", attrs: { href: "https://jira-atlassian.example.com/sso" } }] },
+    ] }] };
+    const out = normalizeAdf(doc);
+    expect(out.signals.some((s) => s.label === "adf_deceptive_link")).toBe(true);
+  });
+});

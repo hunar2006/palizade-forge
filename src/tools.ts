@@ -85,6 +85,8 @@ const VERDICT_RANK: Record<PolicyAction, number> = {
 const UNREDACTABLE_LABELS = new Set<string>([
   "adf_link_mismatch",
   "adf_link_script_scheme",
+  "adf_deceptive_link",
+  "storage_deceptive_link",
 ]);
 
 const LABEL_ALIASES = new Map<string, string>([
@@ -118,6 +120,8 @@ const STATIC_REASONS = new Map<string, string>([
   ["deceptive-link", "Contains a link whose visible text conflicts with its destination."],
   ["adf_link_mismatch", "Contains a link whose visible host differs from its target."],
   ["adf_link_script_scheme", "Contains a link using a script or data URI scheme."],
+  ["adf_deceptive_link", "Contains a link whose text suggests an Atlassian sign in but points elsewhere."],
+  ["storage_deceptive_link", "Contains a link whose text suggests an Atlassian sign in but points elsewhere."],
   ["adf_hidden_text_color", "Contains text styled with a hidden or near-white color."],
   ["storage_hidden_text_color", "Contains text styled with a hidden or near-white color."],
   ["storage_tiny_font", "Contains text styled with an unusually small font size."],

@@ -250,6 +250,13 @@ function isSuspiciousImage(url: URL): boolean {
   return suspicious;
 }
 
+/** For normalizers: true when a link's visible text misrepresents where an http(s) href goes. */
+export function isDeceptiveHref(label: string, href: string): boolean {
+  const destination = parseUrl(href.trim());
+  if (!destination || (destination.protocol !== "http:" && destination.protocol !== "https:")) return false;
+  return isDeceptiveLink(label, destination);
+}
+
 function isDeceptiveLink(label: string, destination: URL): boolean {
   const host = destination.hostname.toLowerCase().replace(/\.$/u, "");
   const visible = label.trim();

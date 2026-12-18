@@ -2,6 +2,7 @@
 import { DecodingMode, EntityDecoder, decodeHTMLAttribute, htmlDecodeTree } from "entities/decode";
 import { Parser } from "htmlparser2";
 import type { Normalized } from "./types";
+import { isDeceptiveHref } from "../detectors/scan";
 
 const MAX_INPUT = 1024 * 1024;
 const MAX_OUTPUT = 65_536;
@@ -87,6 +88,8 @@ export function normalizeStorage(storage: string): Normalized {
   let tags = 0;
   let cdata = false;
   let href: Source | undefined;
+  // Open anchors: visible text start and the stack depth at which each anchor closes.
+  const anchors: Array<{ href: string; start: number; depth: number }> = [];
 
   function append(value: string, sourceStart: number | null, entityEnd?: number) {
     if (!value) return;
@@ -161,7 +164,10 @@ export function normalizeStorage(storage: string): Normalized {
       if (BLOCKS.has(name)) boundary();
       if (name === "br") append("\n", null);
       const color = name === "font" && attributes.color ? decodeHTMLAttribute(attributes.color).trim().toLowerCase() : undefined;
-      if (href?.value) hrefs.push(href);
+      if (href?.value) {
+        hrefs.push(href);
+        if (name === "a") anchors.push({ href: decodeHTMLAttribute(href.value), start: offsets.length, depth: stack.length });
+      }
       stack.push({
         ...styleFlags(attributes.style ?? "", color, stack[stack.length - 1]),
         raw: name === "script" || name === "style",
@@ -169,6 +175,15 @@ export function normalizeStorage(storage: string): Normalized {
     },
     onclosetag(name) {
       stack.pop();
+      const anchor = anchors[anchors.length - 1];
+      if (name === "a" && anchor && anchor.depth === stack.length) {
+        anchors.pop();
+        const end = offsets.length;
+        const visible = parts.join("").slice(anchor.start, end);
+        if (end > anchor.start && isDeceptiveHref(visible, anchor.href)) {
+          signals.push({ start: anchor.start, end, label: "storage_deceptive_link", score: 0.82 });
+        }
+      }
       if (BLOCKS.has(name)) boundary();
     },
     oncdatastart() { cdata = true; },

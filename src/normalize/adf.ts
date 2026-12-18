@@ -2,6 +2,7 @@
 // ADF (Atlassian Document Format) to plain text with a UTF-16 offset map back into the JSON.
 // Never fetches anything: link targets are only copied into the text so detectors can see them.
 import type { Normalized } from "./types";
+import { isDeceptiveHref } from "../detectors/scan";
 
 type Offset = { path: string; start: number; end: number } | null;
 type Signal = { start: number; end: number; label: string; score: number };
@@ -62,6 +63,7 @@ export function normalizeAdf(doc: unknown): Normalized {
     const target = host(href);
     const linkSignals: Signal[] = [];
     if (shown && shown !== target) linkSignals.push({ start, end, label: "adf_link_mismatch", score: 0.9 });
+    if (!shown && isDeceptiveHref(visible, href)) linkSignals.push({ start, end, label: "adf_deceptive_link", score: 0.82 });
     if (/^\s*(?:javascript|data|vbscript):/i.test(href)) linkSignals.push({ start, end, label: "adf_link_script_scheme", score: 0.9 });
     signals.push(...linkSignals);
     linkTargets.push({ href, path, signals: linkSignals });
