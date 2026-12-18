@@ -14,16 +14,30 @@ vi.mock("@forge/api", () => ({
 const result = { risk: "high", verdict: "block", score: 0.95 };
 beforeEach(() => vi.resetAllMocks());
 
-it.each(["add", "remove"])("uses a Jira label %s operation without replacing other labels", async operation => {
+it.each(["add", "remove"])("stores the Jira verdict property, then a label %s without replacing other labels", async operation => {
   const value = operation === "add" ? result : { risk: "none", verdict: "allow", score: 0 };
   client.requestJira.mockResolvedValue({ ok: true });
-  await writeBack("jira", "123", { ...value, extra: "not for storage" } as typeof value);
-  const [[path, options]] = client.requestJira.mock.calls;
-  expect(path).toBe("/rest/api/3/issue/123");
-  expect(JSON.parse(options.body)).toEqual({
-    properties: [{ key: "palizade_shield", value }],
+  const outcome = await writeBack("jira", "123", { ...value, extra: "not for storage" } as typeof value);
+  const [[propertyPath, propertyOptions], [issuePath, issueOptions]] = client.requestJira.mock.calls;
+  expect(propertyPath).toBe("/rest/api/3/issue/123/properties/palizade_shield");
+  expect(propertyOptions.method).toBe("PUT");
+  expect(JSON.parse(propertyOptions.body)).toEqual(value);
+  expect(issuePath).toBe("/rest/api/3/issue/123");
+  expect(JSON.parse(issueOptions.body)).toEqual({
     update: { labels: [{ [operation]: "palizade_flagged" }] },
   });
+  expect(outcome).toEqual({ labelApplied: true });
+});
+
+it("keeps the Jira verdict when the edit screen rejects labels", async () => {
+  client.requestJira.mockResolvedValueOnce({ ok: true }).mockResolvedValueOnce({ ok: false, status: 400 });
+  await expect(writeBack("jira", "123", result)).resolves.toEqual({ labelApplied: false });
+});
+
+it("fails when the Jira verdict property cannot be stored", async () => {
+  client.requestJira.mockResolvedValueOnce({ ok: false, status: 403 });
+  await expect(writeBack("jira", "123", result)).rejects.toThrow(/property writeback failed/);
+  expect(client.requestJira).toHaveBeenCalledTimes(1);
 });
 
 it("refreshes a conflicting Confluence property before updating its version", async () => {

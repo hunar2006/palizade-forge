@@ -15,7 +15,13 @@ type PageProperty = {
 };
 
 /** Jira scope: write:jira-work. Confluence scopes: read:page:confluence and write:page:confluence. */
-export async function writeBack(product: "jira" | "conf", id: string, result: ScanResult): Promise<void> {
+export type WriteBackOutcome = { labelApplied: boolean };
+
+export async function writeBack(
+  product: "jira" | "conf",
+  id: string,
+  result: ScanResult,
+): Promise<WriteBackOutcome> {
   if (typeof id !== "string" || !NUMERIC_ID.test(id)) throw new Error("Invalid writeback ID.");
   if (product !== "jira" && product !== "conf") throw new Error("Invalid writeback product.");
 
@@ -27,14 +33,24 @@ export async function writeBack(product: "jira" | "conf", id: string, result: Sc
   const client = api.asApp();
 
   if (product === "jira") {
+    // The issue property is the verdict record agents read; write it on its own so screen
+    // configuration (for example JSM request types without the Labels field) cannot block it.
+    const property = await client.requestJira(route`/rest/api/3/issue/${id}/properties/${PROPERTY_KEY}`, {
+      method: "PUT",
+      headers: JSON_HEADERS,
+      body: JSON.stringify(value),
+    });
+    if (!property.ok) throw new Error(`Jira property writeback failed (HTTP ${property.status}).`);
+
+    // The label is a visible hint for humans and other agents. It is best effort: a project whose
+    // edit screen lacks Labels returns 400, and the verdict above is already stored.
     const labels = [risk === "none" ? { remove: FLAG_LABEL } : { add: FLAG_LABEL }];
     const response = await client.requestJira(route`/rest/api/3/issue/${id}`, {
       method: "PUT",
       headers: JSON_HEADERS,
-      body: JSON.stringify({ properties: [{ key: PROPERTY_KEY, value }], update: { labels } }),
+      body: JSON.stringify({ update: { labels } }),
     });
-    if (!response.ok) throw new Error(`Jira writeback failed (HTTP ${response.status}).`);
-    return;
+    return { labelApplied: response.ok };
   }
 
   const properties = route`/wiki/api/v2/pages/${id}/properties`;
@@ -46,7 +62,7 @@ export async function writeBack(product: "jira" | "conf", id: string, result: Sc
     const existing = results.find((property) => property.key === PROPERTY_KEY);
     const previous = existing?.value;
     if (previous?.risk === risk && previous.verdict === verdict && previous.score === score &&
-        Object.keys(previous).length === 3) return;
+        Object.keys(previous).length === 3) return { labelApplied: false };
 
     let writeUrl = properties;
     const body: { key: string; value: ScanResult; version?: { number: number } } = {
@@ -68,7 +84,7 @@ export async function writeBack(product: "jira" | "conf", id: string, result: Sc
       headers: JSON_HEADERS,
       body: JSON.stringify(body),
     });
-    if (write.ok) return;
+    if (write.ok) return { labelApplied: false };
     // Re-read once if another write may have created the key or advanced its version.
     if (attempt > 0 || (write.status !== 400 && write.status !== 409)) {
       throw new Error(`Confluence writeback failed (HTTP ${write.status}).`);

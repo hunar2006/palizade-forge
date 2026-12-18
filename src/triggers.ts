@@ -128,18 +128,26 @@ async function runBackgroundScan(
     }
 
     const risk = riskForScore(maxScore);
-    await writeBack(product, id, { risk, verdict, score: maxScore });
+    let writeBackFailed = false;
+    try {
+      await writeBack(product, id, { risk, verdict, score: maxScore });
+    } catch {
+      writeBackFailed = true;
+    }
 
+    // Always record the scan so the audit log reflects it. After a failed write-back, store a
+    // hash that cannot match, so the next event for this item retries the write.
     const record: ScanRecord = {
       ts: new Date().toISOString(),
       source,
       risk,
       verdict,
       policy_rule: policyRule,
-      hash,
+      hash: writeBackFailed ? `${hash}:writeback-failed` : hash,
       score: maxScore,
     };
     await saveScan(product, id, record);
+    if (writeBackFailed) throw new Error("Write-back failed.");
   } catch {
     // Throw a fixed message without cause so raw content, comment IDs, and SDK payloads are never logged.
     throw new Error(product === "jira" ? "Jira scan failed." : "Confluence scan failed.");

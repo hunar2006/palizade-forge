@@ -54,12 +54,22 @@ it("targets the parent page, skips repeats and notices styling-only changes", as
   });
 });
 
-it("does not cache a failed Jira write or propagate SDK details", async () => {
+it("audits a scan whose Jira write failed, retries next time and hides SDK details", async () => {
   mocks.readIssueAsApp.mockResolvedValue([
     { field: "summary", source: "jira_issue", normalized: normalizeStorage("Release notes") },
   ]);
   mocks.writeBack.mockRejectedValue(new Error("private response"));
   await expect(scanJira(issue)).rejects.toThrow(/^Jira scan failed\.$/);
   expect(mocks.writeBack).toHaveBeenCalledWith("jira", "123", expect.anything());
-  expect(mocks.saveScan).not.toHaveBeenCalled();
+  expect(mocks.saveScan).toHaveBeenCalledTimes(1);
+  const record = mocks.saveScan.mock.calls[0][2];
+  expect(record.hash).toMatch(/:writeback-failed$/);
+  expect(JSON.stringify(record)).not.toContain("private response");
+
+  // The stored hash cannot match a fresh scan, so the next event writes again.
+  mocks.readScan.mockResolvedValue(record);
+  mocks.writeBack.mockResolvedValue({ labelApplied: true });
+  await scanJira(issue);
+  expect(mocks.writeBack).toHaveBeenCalledTimes(2);
+  expect(mocks.saveScan.mock.calls[1][2].hash).not.toMatch(/writeback-failed/);
 });
