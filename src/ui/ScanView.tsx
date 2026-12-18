@@ -121,10 +121,9 @@ export function ScanView({ kind }: { kind: "issue" | "page" }) {
                   key={`${finding.field}:${finding.start}:${finding.end}:${index}`}
                   space="space.050"
                 >
-                  <Text weight="bold">{finding.label}</Text>
-                  <Text>{`Field: ${finding.field}`}</Text>
-                  <Text>{`Offsets: [${finding.start}, ${finding.end})`}</Text>
-                  <Text>{`Reason: ${finding.reason}`}</Text>
+                  <Text weight="bold">{finding.reason}</Text>
+                  {finding.excerpt ? <Text>{`\u201C${finding.excerpt}\u201D`}</Text> : null}
+                  <Text>{`${describeField(finding.field)} \u00B7 ${finding.label}`}</Text>
                 </Stack>
               ))}
             </Stack>
@@ -133,6 +132,15 @@ export function ScanView({ kind }: { kind: "issue" | "page" }) {
       ) : null}
     </Stack>
   );
+}
+
+function describeField(field: string): string {
+  if (field === "summary") return "Summary";
+  if (field === "description") return "Description";
+  if (field === "title") return "Title";
+  if (field === "body") return "Page body";
+  if (field.startsWith("comment:")) return "Comment";
+  return field;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -148,7 +156,8 @@ function isToolFinding(value: unknown): boolean {
     Number.isFinite(value.start) &&
     typeof value.end === "number" &&
     Number.isFinite(value.end) &&
-    typeof value.reason === "string"
+    typeof value.reason === "string" &&
+    (value.excerpt === undefined || typeof value.excerpt === "string")
   );
 }
 

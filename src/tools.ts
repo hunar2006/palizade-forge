@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 import { scanNormalized } from "./detectors/normalized";
 import { mergeOverlappingSpans } from "./detectors/palizade/heuristic";
+import { formatCodePoint, isHiddenCodePoint } from "./detectors/palizade/metadata";
 import { redactSpans, spotlightText } from "./detectors/palizade/text";
 import type { DetectionSpan } from "./detectors/palizade/types";
 import { riskForScore, scanText } from "./detectors/scan";
@@ -29,6 +30,8 @@ export interface ToolFinding {
   start: number;
   end: number;
   reason: string;
+  /** Only for people viewing the item in the Jira panel or Confluence byline; never sent to agents. */
+  excerpt?: string;
 }
 
 export interface ToolResult {
@@ -40,6 +43,13 @@ export interface ToolResult {
   safe_content?: string;
   error?: string;
 }
+
+export interface ToolOptions {
+  /** Attach readable excerpts of flagged text. Use only for UI surfaces shown to the reader. */
+  excerpts?: boolean;
+}
+
+const MAX_EXCERPT = 240;
 
 export interface Tools {
   check_issue(payload: unknown): Promise<ToolResult>;
@@ -128,7 +138,7 @@ const STATIC_REASONS = new Map<string, string>([
 ]);
 
 /** Creates stateless, user-scoped tool handlers for the offline Rovo/MCP contract. */
-export function createTools(deps: ToolDeps): Tools {
+export function createTools(deps: ToolDeps, options: ToolOptions = {}): Tools {
   async function run(mode: TargetMode, payload: unknown, includeSafeContent: boolean): Promise<ToolResult> {
     const target = resolveTarget(mode, payload);
     if (!target) {
@@ -225,13 +235,15 @@ export function createTools(deps: ToolDeps): Tools {
 
       for (const span of validSpans) {
         const label = span.label && span.label.length > 0 ? span.label : DEFAULT_LABEL;
-        findings.push({
+        const finding: ToolFinding = {
           label,
           field: field.field,
           start: span.start,
           end: span.end,
           reason: reasonForLabel(label),
-        });
+        };
+        if (options.excerpts) finding.excerpt = makeExcerpt(field.normalized.text, span.start, span.end);
+        findings.push(finding);
       }
 
       for (const label of scan.labels) {
@@ -594,4 +606,28 @@ function reasonForLabel(label: string): string {
   }
 
   return DEFAULT_REASON;
+}
+
+/** Readable view of flagged text: Unicode tag text is decoded and other invisible characters are named. */
+export function makeExcerpt(text: string, start: number, end: number): string {
+  const out: string[] = [];
+  let tagRun = "";
+  const flushTags = () => {
+    if (tagRun) out.push(`\u27E6hidden: ${tagRun}\u27E7`);
+    tagRun = "";
+  };
+  for (const char of text.slice(start, end)) {
+    const cp = char.codePointAt(0)!;
+    if (cp >= 0xe0020 && cp <= 0xe007e) {
+      tagRun += String.fromCharCode(cp - 0xe0000);
+      continue;
+    }
+    flushTags();
+    if (cp >= 0xe0000 && cp <= 0xe007f) continue;
+    out.push(isHiddenCodePoint(cp) ? `\u27E6${formatCodePoint(cp)}\u27E7` : char);
+  }
+  flushTags();
+  const joined = out.join("").replace(/\s+/gu, " ").trim();
+  const chars = [...joined];
+  return chars.length > MAX_EXCERPT ? `${chars.slice(0, MAX_EXCERPT).join("")}\u2026` : joined;
 }

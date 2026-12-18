@@ -10,7 +10,8 @@ import { parsePolicy } from "./policy";
 
 const MAX_POLICY_BYTES = 64 * 1024;
 
-const tools = createTools({ readIssueAsUser, readPageAsUser, readPolicy });
+// The panel and byline show the reader excerpts of text they can already open, revealing hidden parts.
+const tools = createTools({ readIssueAsUser, readPageAsUser, readPolicy }, { excerpts: true });
 
 type Ctx = { extension?: { issue?: { key?: unknown }; content?: { id?: unknown } } };
 
