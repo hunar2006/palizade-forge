@@ -3,7 +3,8 @@
 ## Now
 - Final tuned text-only scan `34d08cd`; Vitest detector module: 5 passed.
 - `workspace_read` text only.
-- Development deployment succeeded (2.0.0). Site installation and live tests pending.
+- Development 2.0.0 installed in Jira on the Forge demo site (CLI confirmed).
+  This is not a production release. MCP activation and Confluence installation pending.
 - Unicode correction verified.
 - Detector ports done; no interception of direct reads.
 - ADF, storage, linked text and combined scoring: 24 module tests passed.
@@ -66,8 +67,8 @@
 - 36 benign inputs reviewed (18/product); counts only.
 
 ## Next
-- Install Jira on the Forge demo site with `forge install --demo-site -p Jira -e development`. Enable MCP
-  before Confluence. Do not register the app again.
+- Enable all three Palizade Shield tools under Connected apps in Atlassian
+  Administration before installing Confluence on the same demo site.
 - Verify UI Kit, action permissions, event delivery and write-back on that site.
 - Kept `app.rovo`: tag, description and keyword list match the
   [manifest reference](https://developer.atlassian.com/platform/forge/manifest-reference/#rovo-metadata).
