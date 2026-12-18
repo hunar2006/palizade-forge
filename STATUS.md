@@ -8,7 +8,10 @@
 - Detector ports done; no live deploy.
 - ADF, storage, linked text and combined scoring: 24 module tests passed.
 - Policy and fail-closed cases: 18 tests passed.
-- User-scoped readers and tool handlers implemented; runtime verification pending.
+- Offline full suite: 87/87 passed in 13 files, single worker, pinned replay enabled.
+- Strict source type check passed, including UI Kit, readers, handlers and triggers.
+- Tool contracts: 22 tests passed. Reader, trigger and write-back tests use mocks.
+- Jira panel, Confluence byline and admin UI implemented; not verified on a site.
 - Scan and audit metadata use KVS transactions; admin query returns up to 20 entries.
 - Env credentials pending.
 - No secrets.
@@ -44,7 +47,8 @@
 - 36 benign inputs reviewed (18/product); counts only.
 
 ## Next
-- Verify tool contracts, UI Kit, triggers and write-back offline.
+- Verify UI Kit, action permissions, event delivery and write-back on a test site
+  after registration and deployment are authorized.
 - Resolve CLI compatibility before deploy: both CLI 14.2.0 and the local
   `@forge/manifest` 13.11.0 schema reject `app.rovo`. App ID is a placeholder.
 
