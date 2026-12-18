@@ -20,7 +20,12 @@
   was not a pool-capacity error. Rovo and Confluence access remain unverified.
 - Palizade Shield registered successfully from the user's PowerShell session.
   Forge assigned the manifest ID and created development, staging and production.
-  No deployment, install or live seeds yet.
+  First development deploy passed lint but failed during TypeScript packaging.
+- `5071efa`: reproduced the failure using Forge CLI 16.2.0's webpack loader.
+  Enabled emit for packaging and removed `.js` suffixes from local TS imports.
+  Local backend and three UI Kit entries compiled (UI minification skipped).
+  `tsc --noEmit` and 87/87 tests passed. Agent shell lacks the interactive
+  terminal's authentication. No successful upload, install or live seeds yet.
 - No secrets.
 
 ## Detector
@@ -60,7 +65,8 @@
 - 36 benign inputs reviewed (18/product); counts only.
 
 ## Next
-- Deploy to development, confirm the existing demo site and install Jira. Enable MCP
+- Retry `forge deploy -e development` in the authenticated PowerShell session,
+  confirm the existing demo site and install Jira. Enable MCP
   before Confluence. Do not register the app again.
 - Verify UI Kit, action permissions, event delivery and write-back on that site.
 - Kept `app.rovo`: tag, description and keyword list match the
