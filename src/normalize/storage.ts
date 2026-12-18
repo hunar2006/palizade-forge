@@ -15,7 +15,7 @@ const BLOCKS = new Set([
 ]);
 
 type Source = { value: string; start: number };
-type Frame = { href: Source | undefined; white: boolean; tiny: boolean; raw: boolean };
+type Frame = { white: boolean; tiny: boolean; raw: boolean };
 type Signal = Normalized["signals"][number];
 
 function fail(reason: string): never {
@@ -80,6 +80,7 @@ export function normalizeStorage(storage: string): Normalized {
   const offsets: Normalized["offsets"] = [];
   const signals: Normalized["signals"] = [];
   const stack: Frame[] = [];
+  const hrefs: Source[] = [];
   const lastSignal = new Map<string, Signal>();
   let lastChar = "";
   let pendingBoundary = false;
@@ -160,19 +161,14 @@ export function normalizeStorage(storage: string): Normalized {
       if (BLOCKS.has(name)) boundary();
       if (name === "br") append("\n", null);
       const color = name === "font" && attributes.color ? decodeHTMLAttribute(attributes.color).trim().toLowerCase() : undefined;
+      if (href?.value) hrefs.push(href);
       stack.push({
-        href: href?.value ? href : undefined,
         ...styleFlags(attributes.style ?? "", color, stack[stack.length - 1]),
         raw: name === "script" || name === "style",
       });
     },
     onclosetag(name) {
-      const link = stack.pop()?.href;
-      if (link) {
-        append(" <", null);
-        appendDecoded(link, DecodingMode.Attribute);
-        append(">", null);
-      }
+      stack.pop();
       if (BLOCKS.has(name)) boundary();
     },
     oncdatastart() { cdata = true; },
@@ -196,6 +192,10 @@ export function normalizeStorage(storage: string): Normalized {
     },
   }, { decodeEntities: false, recognizeCDATA: true, recognizeSelfClosing: true });
   parser.end(storage);
+  for (const link of hrefs) {
+    boundary();
+    appendDecoded(link, DecodingMode.Attribute);
+  }
 
   return { text: parts.join(""), offsets, signals };
 }
