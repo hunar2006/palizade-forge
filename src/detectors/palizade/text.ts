@@ -79,11 +79,11 @@ function mergeValidatedSpans(spans: DetectionSpan[], textLength: number): Merged
   return merged;
 }
 
-function validateSpan(span: DetectionSpan, index: number, textLength: number): ValidatedSpan {
+function validateSpan(span: unknown, index: number, textLength: number): ValidatedSpan {
   if (span === null || typeof span !== "object") {
     throw new TypeError(`redactSpans span ${index} must be an object`);
   }
-  const { start, end, label } = span;
+  const { start, end, label } = span as DetectionSpan;
   if (!Number.isSafeInteger(start) || !Number.isSafeInteger(end) || start < 0 || start > end || end > textLength) {
     throw new RangeError(`redactSpans span ${index} must be an integer range within 0 <= start <= end <= text.length`);
   }
