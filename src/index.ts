@@ -17,13 +17,14 @@ export const getSafeContent = (payload: unknown) => tools.get_safe_content(paylo
 const RISK_TITLE: Record<ToolRisk, string> = { none: "None", low: "Low", medium: "Medium", high: "High" };
 const UNAVAILABLE = { title: "Shield: Unavailable" };
 
-type Ctx = { extension?: { content?: { id?: unknown } } };
+type BylinePayload = { extension?: { content?: { type?: unknown; id?: unknown } } };
 
-/** contentBylineItem dynamicProperties: fresh user-scoped check of the page in Forge's trusted context. */
-export async function bylineProperties(_payload: unknown, context: unknown): Promise<{ title: string }> {
+/** Unlike UI resolvers, Forge supplies the byline extension in the first argument. */
+export async function bylineProperties(payload: unknown): Promise<{ title: string }> {
   try {
-    // Page ID comes only from the platform-supplied context; the client payload is ignored.
-    const id = (context as Ctx | undefined)?.extension?.content?.id;
+    const content = (payload as BylinePayload | undefined)?.extension?.content;
+    if (content?.type !== "page") return UNAVAILABLE;
+    const id = content.id;
     const pageId = typeof id === "number" && Number.isSafeInteger(id) ? String(id) : id;
     if (typeof pageId !== "string") return UNAVAILABLE;
     const result = await tools.check_page({ pageId });
