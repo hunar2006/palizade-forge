@@ -45,41 +45,37 @@ export function redactSpans(text: string, spans: DetectionSpan[] = []): string {
   return parts.join("");
 }
 
-interface ValidatedSpan {
-  start: number;
-  end: number;
-  label: string;
-}
-
-interface MergedSpan {
+interface RedactionSpan {
   start: number;
   end: number;
   labels: string[];
 }
 
-function mergeValidatedSpans(spans: DetectionSpan[], textLength: number): MergedSpan[] {
-  const validated: ValidatedSpan[] = [];
+function mergeValidatedSpans(spans: DetectionSpan[], textLength: number): RedactionSpan[] {
+  const validated: RedactionSpan[] = [];
   for (let index = 0; index < spans.length; index += 1) {
     validated.push(validateSpan(spans[index], index, textLength));
   }
   validated.sort((a, b) => a.start - b.start || a.end - b.end);
 
-  const merged: MergedSpan[] = [];
+  const merged: RedactionSpan[] = [];
   for (const span of validated) {
     const last = merged[merged.length - 1];
     if (!last || span.start > last.end) {
-      merged.push({ start: span.start, end: span.end, labels: [span.label] });
+      merged.push({ start: span.start, end: span.end, labels: [...span.labels] });
       continue;
     }
     last.end = Math.max(last.end, span.end);
-    if (!last.labels.includes(span.label)) {
-      last.labels.push(span.label);
+    for (const label of span.labels) {
+      if (!last.labels.includes(label)) {
+        last.labels.push(label);
+      }
     }
   }
   return merged;
 }
 
-function validateSpan(span: unknown, index: number, textLength: number): ValidatedSpan {
+function validateSpan(span: unknown, index: number, textLength: number): RedactionSpan {
   if (span === null || typeof span !== "object") {
     throw new TypeError(`redactSpans span ${index} must be an object`);
   }
@@ -90,15 +86,21 @@ function validateSpan(span: unknown, index: number, textLength: number): Validat
   if (label !== undefined && typeof label !== "string") {
     throw new TypeError(`redactSpans span ${index} label must be a string when present`);
   }
-  return { start, end, label: safeLabel(label) };
+  return { start, end, labels: safeLabels(label) };
 }
 
-function safeLabel(label: string | undefined): string {
+function safeLabels(label: string | undefined): string[] {
   if (label === undefined) {
-    return "span";
+    return ["span"];
   }
-  const sanitized = label.trim().replace(/[^A-Za-z0-9_.-]+/gu, "-").replace(/^[-._]+|[-._]+$/gu, "");
-  return /[A-Za-z0-9]/u.test(sanitized) ? sanitized : "span";
+  const labels: string[] = [];
+  for (const part of label.split(",")) {
+    const sanitized = part.trim().replace(/[^A-Za-z0-9_.:-]+/gu, "-");
+    if (/[A-Za-z0-9]/u.test(sanitized) && !labels.includes(sanitized)) {
+      labels.push(sanitized);
+    }
+  }
+  return labels.length > 0 ? labels : ["span"];
 }
 
 function escapeAttribute(value: string): string {
