@@ -96,7 +96,7 @@ describe('normalizeStorage', () => {
 
   it('maps entity-decoded text to half-open ranges in the original XHTML', () => {
     const ampEntity = '&amp;';
-    const emojiEntity = '&#x1F600;';
+    const emojiEntity = '&#128512;';
     const emoji = '😀';
     const storage = `<p>A${ampEntity}B${emojiEntity}C</p>`;
     const result = normalizeStorage(storage);
