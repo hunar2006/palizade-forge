@@ -1,16 +1,21 @@
 # STATUS — Dec 18 IST
 
 ## Snapshot
-- Node 24.18.0 pre-existing.
-- Forge CLI 14.2.0 verified (`forge --version`; satisfies >=13.3.0); 16.2.0 requires Node >=24.22.1 on Node 24 and refused 24.18.0.
-- Parsed 36 unique original benign texts (18 per product).
+- Both source docs pulled @ `d654316`; existing work pushed `49ba599`.
+- Node 24.18.0 pre-existing; Forge CLI 14.2.0 verified (`forge --version`; satisfies >=13.3.0). 16.2.0 requires Node >=24.22.1 on Node 24 and refused 24.18.0.
+- Local npm approved.
+- Offline input smoke passed: 50/25 counts and hashes.
+- 36 new benign reviewed (18 per product); input counts, NOT detector rates.
 - Performance not measured; no cuts.
-- Deployment not attempted; no ports yet.
+- Deployment not attempted; no ports yet. Forge credentials pending.
 - No secrets.
 
-## Pending
-- First commit reserved for two missing source `.txt` docs.
-- Project npm permission pending.
+## Next
+- Detector port + tests and metrics.
+- Then normalizers, policy, tools, manifest/UI.
+
+## Handoff caveat
+- HANDOFF section 8 weekday labels are off by one (Fri Dec 18 to Tue Dec 22 IST); dates are authoritative.
 
 ## Sol provenance — preliminary
 - Log/blame: github.com/hunar2006/palizade @ `1c3103143dfecc390a4d1c08a1464e2b3c0a9797` (remote `main`, not local HEAD).
