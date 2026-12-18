@@ -62,7 +62,7 @@ interface EvaluatedField {
 
 const ISSUE_KEY_RE = /^[A-Z][A-Z0-9_]{1,63}-[1-9][0-9]{0,19}$/;
 const PAGE_ID_RE = /^[1-9][0-9]{0,31}$/;
-const CONTROL_CHARS_RE = /[\u0000-\u001F\u007F]+/g;
+const FIELD_NAME_RE = /^[A-Za-z][A-Za-z0-9_-]{0,63}(?::[A-Za-z0-9_-]{1,63})?$/;
 const MAX_RESCAN_LENGTH = 64 * 1024;
 const WITHHELD_TEXT = "[WITHHELD: field could not be reliably redacted]";
 const DEFAULT_LABEL = "suspicious-content";
@@ -140,10 +140,16 @@ export function createTools(deps: ToolDeps): Tools {
       return deny("access-denied", "Unable to access requested content.");
     }
 
-    if (!Array.isArray(rawFields) || !rawFields.every(isValidField)) {
+    if (!Array.isArray(rawFields)) {
       return deny("access-denied", "Unable to access requested content.");
     }
-    const fields: Field[] = rawFields;
+    const fields: Field[] = [];
+    for (let i = 0; i < rawFields.length; i += 1) {
+      if (!(i in rawFields) || !isValidField(rawFields[i])) {
+        return deny("access-denied", "Unable to access requested content.");
+      }
+      fields.push(rawFields[i]);
+    }
 
     let policy: Policy;
     try {
@@ -152,28 +158,11 @@ export function createTools(deps: ToolDeps): Tools {
       return deny("policy-error", "Policy is unavailable.");
     }
 
-    if (fields.length === 0) {
-      const defaultSource: PolicySource = target.kind === "issue" ? "jira_issue" : "confluence_page";
-      const decision = evaluatePolicy(policy, {
-        score: 0,
-        labels: [],
-        source: defaultSource,
-        secret_detected: false,
-      });
-      if (!isPolicyAction(decision.verdict)) {
-        return deny("policy-error", "Policy is unavailable.");
-      }
-      const emptyResult: ToolResult = {
-        verdict: decision.verdict,
-        risk: riskForScore(0),
-        score: 0,
-        findings: [],
-        policy_rule: decision.policy_rule,
-      };
-      if (includeSafeContent && decision.verdict !== "block") {
-        emptyResult.safe_content = "";
-      }
-      return emptyResult;
+    const hasInspectableContent = fields.some(
+      (field) => field.normalized.text.trim().length > 0 || field.normalized.signals.length > 0
+    );
+    if (!hasInspectableContent) {
+      return deny("no-content", "No inspectable content available.");
     }
 
     const evaluated: EvaluatedField[] = [];
@@ -192,6 +181,10 @@ export function createTools(deps: ToolDeps): Tools {
         return deny("scan-error", "Unable to inspect content safely.");
       }
 
+      if (!scan || !isValidScore(scan.score)) {
+        return deny("scan-error", "Unable to inspect content safely.");
+      }
+
       const hiddenUnicodeDetected =
         scan.labels.includes("hidden_unicode") ||
         scan.labels.includes("invisible-control-unicode");
@@ -202,22 +195,21 @@ export function createTools(deps: ToolDeps): Tools {
         source: field.source,
         author_external: field.author_external,
         hidden_unicode_detected: hiddenUnicodeDetected,
-        secret_detected: false,
       });
 
       if (!isPolicyAction(decision.verdict)) {
         return deny("policy-error", "Policy is unavailable.");
       }
 
-      const safeScore = Number.isFinite(scan.score) ? Math.min(1, Math.max(0, scan.score)) : 0;
-      if (safeScore > maxScore) {
-        maxScore = safeScore;
+      const score = scan.score;
+      if (score > maxScore) {
+        maxScore = score;
       }
 
       const rank = VERDICT_RANK[decision.verdict];
-      if (rank > winningRank || (rank === winningRank && safeScore > winningScore)) {
+      if (rank > winningRank || (rank === winningRank && score > winningScore)) {
         winningRank = rank;
-        winningScore = safeScore;
+        winningScore = score;
         verdict = decision.verdict;
         policyRule = decision.policy_rule;
       }
@@ -318,9 +310,17 @@ function isPolicyAction(value: unknown): value is PolicyAction {
   return value === "allow" || value === "sanitize" || value === "block";
 }
 
+function isValidScore(value: unknown): value is number {
+  return typeof value === "number" && Number.isFinite(value) && value >= 0 && value <= 1;
+}
+
+function isValidFieldName(value: unknown): value is string {
+  return typeof value === "string" && FIELD_NAME_RE.test(value);
+}
+
 function isValidField(value: unknown): value is Field {
   if (!isRecord(value)) return false;
-  if (typeof value.field !== "string" || value.field.length === 0) return false;
+  if (!isValidFieldName(value.field)) return false;
   if (typeof value.source !== "string" || !VALID_SOURCES.has(value.source)) return false;
   if (value.author_external !== undefined && typeof value.author_external !== "boolean") return false;
   if (!isRecord(value.normalized)) return false;
@@ -340,34 +340,53 @@ function isValidPageId(value: unknown): value is string {
 
 type ContextLookup =
   | { status: "absent" }
-  | { status: "present"; value: unknown }
+  | { status: "present"; value: string }
   | { status: "invalid" };
 
 function readContextField(
   context: Record<string, unknown>,
   flatKey: string,
-  productKey: string
+  productKey: string,
+  isValid: (value: unknown) => value is string
 ): ContextLookup {
-  const hasFlat = hasPresent(context, flatKey);
-  let hasNested = false;
-  let nestedValue: unknown;
+  let flatValue: string | undefined;
+  if (hasPresent(context, flatKey)) {
+    const raw = context[flatKey];
+    if (!isValid(raw)) return { status: "invalid" };
+    flatValue = raw;
+  }
 
+  let nestedValue: string | undefined;
   if (hasPresent(context, productKey)) {
     const product = context[productKey];
     if (!isRecord(product)) return { status: "invalid" };
     if (hasPresent(product, flatKey)) {
-      hasNested = true;
-      nestedValue = product[flatKey];
+      const raw = product[flatKey];
+      if (!isValid(raw)) return { status: "invalid" };
+      nestedValue = raw;
     }
   }
 
-  if (hasFlat && hasNested) {
-    if (context[flatKey] !== nestedValue) return { status: "invalid" };
-    return { status: "present", value: context[flatKey] };
+  if (flatValue !== undefined && nestedValue !== undefined) {
+    return flatValue === nestedValue ? { status: "present", value: flatValue } : { status: "invalid" };
   }
-  if (hasFlat) return { status: "present", value: context[flatKey] };
-  if (hasNested) return { status: "present", value: nestedValue };
+  if (flatValue !== undefined) return { status: "present", value: flatValue };
+  if (nestedValue !== undefined) return { status: "present", value: nestedValue };
   return { status: "absent" };
+}
+
+function resolveSingleTarget(
+  hasExplicit: boolean,
+  explicitValue: unknown,
+  isValid: (value: unknown) => value is string,
+  context: ContextLookup
+): string | null {
+  if (hasExplicit) {
+    if (!isValid(explicitValue)) return null;
+    if (context.status === "present" && context.value !== explicitValue) return null;
+    return explicitValue;
+  }
+  return context.status === "present" ? context.value : null;
 }
 
 function resolveTarget(mode: TargetMode, payload: unknown): Target | null {
@@ -377,48 +396,45 @@ function resolveTarget(mode: TargetMode, payload: unknown): Target | null {
 
     const hasIssueKey = hasPresent(payload, "issueKey");
     const hasPageId = hasPresent(payload, "pageId");
+    if (hasIssueKey && hasPageId) return null;
+
+    const explicitIssueKey = hasIssueKey ? payload.issueKey : undefined;
+    const explicitPageId = hasPageId ? payload.pageId : undefined;
+
+    let ctxIssue: ContextLookup = { status: "absent" };
+    let ctxPage: ContextLookup = { status: "absent" };
+    if (hasPresent(payload, "context")) {
+      const context = payload.context;
+      if (!isRecord(context)) return null;
+      ctxIssue = readContextField(context, "issueKey", "jira", isValidIssueKey);
+      ctxPage = readContextField(context, "contentId", "confluence", isValidPageId);
+      if (ctxIssue.status === "invalid" || ctxPage.status === "invalid") return null;
+    }
 
     if (mode === "issue") {
       if (hasPageId) return null;
-      if (hasIssueKey) {
-        return isValidIssueKey(payload.issueKey) ? { kind: "issue", key: payload.issueKey } : null;
-      }
-      if (!hasPresent(payload, "context") || !isRecord(payload.context)) return null;
-      const ctxIssue = readContextField(payload.context, "issueKey", "jira");
-      if (ctxIssue.status !== "present") return null;
-      return isValidIssueKey(ctxIssue.value) ? { kind: "issue", key: ctxIssue.value } : null;
+      const key = resolveSingleTarget(hasIssueKey, explicitIssueKey, isValidIssueKey, ctxIssue);
+      return key !== null ? { kind: "issue", key } : null;
     }
 
     if (mode === "page") {
       if (hasIssueKey) return null;
-      if (hasPageId) {
-        return isValidPageId(payload.pageId) ? { kind: "page", id: payload.pageId } : null;
-      }
-      if (!hasPresent(payload, "context") || !isRecord(payload.context)) return null;
-      const ctxPage = readContextField(payload.context, "contentId", "confluence");
-      if (ctxPage.status !== "present") return null;
-      return isValidPageId(ctxPage.value) ? { kind: "page", id: ctxPage.value } : null;
+      const id = resolveSingleTarget(hasPageId, explicitPageId, isValidPageId, ctxPage);
+      return id !== null ? { kind: "page", id } : null;
     }
 
-    if (hasIssueKey && hasPageId) return null;
     if (hasIssueKey) {
-      return isValidIssueKey(payload.issueKey) ? { kind: "issue", key: payload.issueKey } : null;
+      const key = resolveSingleTarget(true, explicitIssueKey, isValidIssueKey, ctxIssue);
+      return key !== null ? { kind: "issue", key } : null;
     }
     if (hasPageId) {
-      return isValidPageId(payload.pageId) ? { kind: "page", id: payload.pageId } : null;
+      const id = resolveSingleTarget(true, explicitPageId, isValidPageId, ctxPage);
+      return id !== null ? { kind: "page", id } : null;
     }
 
-    if (!hasPresent(payload, "context") || !isRecord(payload.context)) return null;
-    const ctxIssue = readContextField(payload.context, "issueKey", "jira");
-    const ctxPage = readContextField(payload.context, "contentId", "confluence");
-    if (ctxIssue.status === "invalid" || ctxPage.status === "invalid") return null;
     if (ctxIssue.status === "present" && ctxPage.status === "present") return null;
-    if (ctxIssue.status === "present") {
-      return isValidIssueKey(ctxIssue.value) ? { kind: "issue", key: ctxIssue.value } : null;
-    }
-    if (ctxPage.status === "present") {
-      return isValidPageId(ctxPage.value) ? { kind: "page", id: ctxPage.value } : null;
-    }
+    if (ctxIssue.status === "present") return { kind: "issue", key: ctxIssue.value };
+    if (ctxPage.status === "present") return { kind: "page", id: ctxPage.value };
     return null;
   } catch {
     return null;
@@ -524,7 +540,13 @@ async function sanitizeField(item: EvaluatedField): Promise<string> {
 
   try {
     const residual = await scanText(residualView);
-    if (residual.score > 0 || residual.labels.length > 0 || (residual.spans?.length ?? 0) > 0) {
+    if (
+      !residual ||
+      !isValidScore(residual.score) ||
+      residual.score > 0 ||
+      residual.labels.length > 0 ||
+      (residual.spans?.length ?? 0) > 0
+    ) {
       return WITHHELD_TEXT;
     }
   } catch {
@@ -547,8 +569,7 @@ function replaceSpansWithSpace(text: string, spans: readonly DetectionSpan[]): s
 }
 
 function formatSourceLabel(field: Field): string {
-  const safeField = field.field.replace(CONTROL_CHARS_RE, " ");
-  return `${field.source}:${safeField}`;
+  return `${field.source}:${field.field}`;
 }
 
 function reasonForLabel(label: string): string {
