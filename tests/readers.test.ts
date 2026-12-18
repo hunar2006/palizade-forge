@@ -24,13 +24,7 @@ vi.mock("@forge/api", () => ({
     asUser: forge.asUser,
     asApp: forge.asApp,
   },
-  route: (strings: TemplateStringsArray, ...values: unknown[]) => {
-    let path = strings[0] ?? "";
-    for (const [index, value] of values.entries()) {
-      path += `${String(value)}${strings[index + 1] ?? ""}`;
-    }
-    return path;
-  },
+  route: String.raw,
 }));
 
 import { readIssueAsUser } from "../src/jira.js";
@@ -164,11 +158,14 @@ describe("reader field mapping", () => {
     const pagePath = "/wiki/api/v2/pages/123?body-format=storage";
     const footerPath = "/wiki/api/v2/pages/123/footer-comments?body-format=storage&limit=100";
     const footerRepliesPath = "/wiki/api/v2/footer-comments/456/children?body-format=storage&limit=100";
+    const nestedFooterRepliesPath = "/wiki/api/v2/footer-comments/789/children?body-format=storage&limit=100";
     const inlinePath = "/wiki/api/v2/pages/123/inline-comments?body-format=storage&limit=100";
+    const inlineChildrenPath = "/wiki/api/v2/inline-comments/321/children?body-format=storage&limit=100";
     const titleText = "Page title";
     const bodyMarkup = "<p>Page body</p>";
     const footerMarkup = "<p>Footer comment</p>";
     const replyMarkup = "<p>Reply comment</p>";
+    const inlineMarkup = "<p>Inline comment</p>";
 
     forge.user.requestConfluence.mockImplementation(async (path: string) => {
       if (path === pagePath) {
@@ -189,7 +186,12 @@ describe("reader field mapping", () => {
           results: [{ id: "789", body: { storage: { value: replyMarkup } } }],
         });
       }
-      if (path === inlinePath || path === "/wiki/api/v2/footer-comments/789/children?body-format=storage&limit=100") {
+      if (path === inlinePath) {
+        return confluenceJson({
+          results: [{ id: "321", body: { storage: { value: inlineMarkup } } }],
+        });
+      }
+      if (path === nestedFooterRepliesPath || path === inlineChildrenPath) {
         return confluenceJson({ results: [] });
       }
       throw new Error(`unexpected Confluence path: ${path}`);
@@ -202,9 +204,18 @@ describe("reader field mapping", () => {
       { field: "body", source: "confluence_page" },
       { field: "comment:456", source: "confluence_comment" },
       { field: "comment:789", source: "confluence_comment" },
+      { field: "comment:321", source: "confluence_comment" },
+    ]);
+    expect(forge.user.requestConfluence.mock.calls.map(([path]) => path)).toEqual([
+      pagePath,
+      footerPath,
+      footerRepliesPath,
+      nestedFooterRepliesPath,
+      inlinePath,
+      inlineChildrenPath,
     ]);
 
-    const [title, body, footer, reply] = fields;
+    const [title, body, footer, reply, inline] = fields;
     expect(title.normalized.text).toBe(titleText);
     expect(title.normalized.offsets).toEqual(unitOffsets(titleText.length, "/title"));
     expect(title.normalized.signals).toEqual([]);
@@ -220,6 +231,10 @@ describe("reader field mapping", () => {
     expect(reply.normalized.text).toBe("Reply comment");
     expect(reply.normalized.offsets).toEqual(unitOffsets("Reply comment".length, "storage", 3));
     expect(reply.normalized.signals).toEqual([]);
+
+    expect(inline.normalized.text).toBe("Inline comment");
+    expect(inline.normalized.offsets).toEqual(unitOffsets("Inline comment".length, "storage", 3));
+    expect(inline.normalized.signals).toEqual([]);
   });
 });
 
