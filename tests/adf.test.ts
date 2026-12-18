@@ -88,6 +88,7 @@ describe("normalizeAdf", () => {
     expectNormalizedShape(result);
     const outputStart = result.text.indexOf(sourceText);
     expect(outputStart).toBeGreaterThanOrEqual(0);
+    expectMappedText(result, outputStart, sourceText, path);
 
     const flameStart = sourceText.indexOf("🔥");
     expect(flameStart).toBeGreaterThanOrEqual(0);
