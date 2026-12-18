@@ -46,8 +46,12 @@
   (local, unsaved; not part of the deployed app).
 - Local npm approved.
 - Forge UI Kit dependencies installed locally. `npm ls --depth=0` passes.
-- Install reported 8 high-severity dependency findings and React peer warnings.
-  No forced fixes or approval of the pending iframe-resizer script.
+- `npm audit fix --package-lock-only --ignore-scripts` left the lockfile unchanged.
+  Recheck: 8 high-severity package findings, none dev-only. Direct dependencies:
+  `@forge/bridge`, `@forge/react`. Transitive: `@atlaskit/adf-schema`,
+  `@atlaskit/adf-schema-generator`, `@atlaskit/adf-utils`,
+  `@atlaskit/editor-prosemirror`, `@atlaskit/forge-react-types`, `prosemirror-view`.
+  No forced major downgrades or install-script approvals. Not a deployment gate.
 - 36 benign inputs reviewed (18/product); counts only.
 
 ## Next
