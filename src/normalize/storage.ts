@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 import { DecodingMode, EntityDecoder, decodeHTMLAttribute, htmlDecodeTree } from "entities/decode";
 import { Parser } from "htmlparser2";
-import type { Normalized } from "./types.js";
+import type { Normalized } from "./types";
 
 const MAX_INPUT = 1024 * 1024;
 const MAX_OUTPUT = 65_536;

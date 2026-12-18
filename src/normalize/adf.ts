@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // ADF (Atlassian Document Format) to plain text with a UTF-16 offset map back into the JSON.
 // Never fetches anything: link targets are only copied into the text so detectors can see them.
-import type { Normalized } from "./types.js";
+import type { Normalized } from "./types";
 
 type Offset = { path: string; start: number; end: number } | null;
 type Signal = { start: number; end: number; label: string; score: number };

@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: MIT
-import { createTools } from "./tools.js";
-import type { ToolRisk } from "./tools.js";
-import { readIssueAsUser } from "./jira.js";
-import { readPageAsUser } from "./confluence.js";
-import { readPolicy } from "./store.js";
+import { createTools } from "./tools";
+import type { ToolRisk } from "./tools";
+import { readIssueAsUser } from "./jira";
+import { readPageAsUser } from "./confluence";
+import { readPolicy } from "./store";
 
-export { resolver } from "./resolver.js";
-export { scanJira, scanConfluence } from "./triggers.js";
+export { resolver } from "./resolver";
+export { scanJira, scanConfluence } from "./triggers";
 
 const tools = createTools({ readIssueAsUser, readPageAsUser, readPolicy });
 

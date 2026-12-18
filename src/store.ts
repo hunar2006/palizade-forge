@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT
 import { createHash } from "node:crypto";
 import { kvs, WhereConditions } from "@forge/kvs";
-import { DEFAULT_POLICY_YAML, parsePolicy, PolicyError } from "./policy.js";
-import type { Policy } from "./policy.js";
+import { DEFAULT_POLICY_YAML, parsePolicy, PolicyError } from "./policy";
+import type { Policy } from "./policy";
 
 export type AuditEntry = {
   ts: string;

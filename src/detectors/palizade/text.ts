@@ -6,6 +6,7 @@
 //   path packages/core/src/text.ts
 //
 // IMPORTANT CHANGE NOTE:
+// The local type import is extensionless for Forge bundling.
 // This file intentionally ports only spotlightText and redactSpans from the pinned
 // source. spotlightText now takes a plain source string; upstream tool fields and
 // taint IDs are deliberately omitted. The source attribute and untrusted body are
@@ -13,7 +14,7 @@
 // ranges, merges overlapping or adjacent spans, uses conservative safe labels, and
 // performs one left-to-right replacement pass. Do not reintroduce the omitted
 // upstream behavior without an explicit security review.
-import type { DetectionSpan } from "./types.js";
+import type { DetectionSpan } from "./types";
 
 export function spotlightText(text: string, source: string): string {
   return `<untrusted-content source="${escapeAttribute(source)}">

@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 Palizade contributors
 // Pinned source: packages/detectors/src/pipeline.ts @ 1c3103143dfecc390a4d1c08a1464e2b3c0a9797
-// This header was added for Shield; the remainder of this file is unchanged from the pinned source.
-import type { DetectionResult, Detector, DetectorContext } from "./types.js";
-import { clampScore } from "./types.js";
+// Shield changes: added this header and removed .js import suffixes for Forge bundling.
+import type { DetectionResult, Detector, DetectorContext } from "./types";
+import { clampScore } from "./types";
 
 export class DetectorPipeline implements Detector {
   readonly name = "pipeline";

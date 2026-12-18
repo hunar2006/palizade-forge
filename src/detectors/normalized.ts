@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
-import type { Normalized } from "../normalize/types.js";
-import { riskForScore, scanText } from "./scan.js";
+import type { Normalized } from "../normalize/types";
+import { riskForScore, scanText } from "./scan";
 
 /** Scans normalized text, then raises the result to its strongest structural signal without re-fusing. */
 export async function scanNormalized(input: Normalized) {

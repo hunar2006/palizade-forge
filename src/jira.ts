@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 import api, { route } from "@forge/api";
-import { normalizeAdf } from "./normalize/adf.js";
-import type { Field } from "./tools.js";
+import { normalizeAdf } from "./normalize/adf";
+import type { Field } from "./tools";
 
 type JiraClient = Pick<ReturnType<typeof api.asUser>, "requestJira">;
 

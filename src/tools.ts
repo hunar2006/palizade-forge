@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: MIT
-import { scanNormalized } from "./detectors/normalized.js";
-import { mergeOverlappingSpans } from "./detectors/palizade/heuristic.js";
-import { redactSpans, spotlightText } from "./detectors/palizade/text.js";
-import type { DetectionSpan } from "./detectors/palizade/types.js";
-import { riskForScore, scanText } from "./detectors/scan.js";
-import type { Normalized } from "./normalize/types.js";
-import { evaluatePolicy } from "./policy.js";
-import type { Policy, PolicyAction, PolicyDecision, PolicySource } from "./policy.js";
+import { scanNormalized } from "./detectors/normalized";
+import { mergeOverlappingSpans } from "./detectors/palizade/heuristic";
+import { redactSpans, spotlightText } from "./detectors/palizade/text";
+import type { DetectionSpan } from "./detectors/palizade/types";
+import { riskForScore, scanText } from "./detectors/scan";
+import type { Normalized } from "./normalize/types";
+import { evaluatePolicy } from "./policy";
+import type { Policy, PolicyAction, PolicyDecision, PolicySource } from "./policy";
 
 export type ToolRisk = "none" | "low" | "medium" | "high";
 

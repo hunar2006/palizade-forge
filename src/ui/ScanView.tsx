@@ -11,7 +11,7 @@ import {
   Text,
 } from "@forge/react";
 
-import type { ToolResult } from "../tools.js";
+import type { ToolResult } from "../tools";
 
 const VERDICT_APPEARANCE = {
   allow: "success",

@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: MIT
 import Resolver from "@forge/resolver";
 import api, { route } from "@forge/api";
-import { createTools } from "./tools.js";
-import type { ToolResult } from "./tools.js";
-import { readIssueAsUser } from "./jira.js";
-import { readPageAsUser } from "./confluence.js";
-import { getAdmin, readPolicy, savePolicy } from "./store.js";
-import { parsePolicy } from "./policy.js";
+import { createTools } from "./tools";
+import type { ToolResult } from "./tools";
+import { readIssueAsUser } from "./jira";
+import { readPageAsUser } from "./confluence";
+import { getAdmin, readPolicy, savePolicy } from "./store";
+import { parsePolicy } from "./policy";
 
 const MAX_POLICY_BYTES = 64 * 1024;
 

@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT
-import { HeuristicDetector } from "./palizade/heuristic.js";
-import { formatCodePoint, isHiddenCodePoint, stripHiddenUnicode } from "./palizade/metadata.js";
-import { fuseDetections } from "./palizade/pipeline.js";
-import type { DetectionResult, DetectionSpan } from "./palizade/types.js";
+import { HeuristicDetector } from "./palizade/heuristic";
+import { formatCodePoint, isHiddenCodePoint, stripHiddenUnicode } from "./palizade/metadata";
+import { fuseDetections } from "./palizade/pipeline";
+import type { DetectionResult, DetectionSpan } from "./palizade/types";
 
 type Risk = "none" | "low" | "medium" | "high";
 

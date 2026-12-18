@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT
 import api, { route } from "@forge/api";
-import { normalizeStorage } from "./normalize/storage.js";
-import type { Normalized } from "./normalize/types.js";
-import type { Field } from "./tools.js";
+import { normalizeStorage } from "./normalize/storage";
+import type { Normalized } from "./normalize/types";
+import type { Field } from "./tools";
 
 // Hard bounds: exceeding any of them throws rather than returning a partial read.
 const PAGE_LIMIT = 100; // items per request (v2 maximum is 250)

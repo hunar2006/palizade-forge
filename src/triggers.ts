@@ -1,16 +1,16 @@
 // SPDX-License-Identifier: MIT
 import { createHash } from "node:crypto";
-import { readPageAsApp } from "./confluence.js";
-import { scanNormalized } from "./detectors/normalized.js";
-import { riskForScore } from "./detectors/scan.js";
-import { readIssueAsApp } from "./jira.js";
-import type { StructuralSignal } from "./normalize/types.js";
-import { evaluatePolicy } from "./policy.js";
-import type { Policy, PolicyAction, PolicySource } from "./policy.js";
-import { readPolicy, readScan, saveScan } from "./store.js";
-import type { ScanRecord } from "./store.js";
-import type { Field } from "./tools.js";
-import { writeBack } from "./writeback.js";
+import { readPageAsApp } from "./confluence";
+import { scanNormalized } from "./detectors/normalized";
+import { riskForScore } from "./detectors/scan";
+import { readIssueAsApp } from "./jira";
+import type { StructuralSignal } from "./normalize/types";
+import { evaluatePolicy } from "./policy";
+import type { Policy, PolicyAction, PolicySource } from "./policy";
+import { readPolicy, readScan, saveScan } from "./store";
+import type { ScanRecord } from "./store";
+import type { Field } from "./tools";
+import { writeBack } from "./writeback";
 
 type Product = "jira" | "conf";
 
