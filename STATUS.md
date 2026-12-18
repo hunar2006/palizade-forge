@@ -13,14 +13,14 @@
 - Tool contracts: 22 tests passed. Reader, trigger and write-back tests use mocks.
 - Jira panel, Confluence byline and admin UI implemented; not verified on a site.
 - Scan and audit metadata use KVS transactions; admin query returns up to 20 entries.
-- CLI 16.2.0: interactive PowerShell login succeeded; authenticated lint
-  rejected the all-zero placeholder app ID, not the Rovo metadata.
+- Forge CLI 16.2.0: authenticated `forge lint` passed after registration
+  ("No issues found") with `app.rovo` intact. Static schema warning only.
 - Demo provisioning reached RUNNING. Jira opened after invite acceptance;
   the CLI watcher lost authentication before confirming completion. This
   was not a pool-capacity error. Rovo and Confluence access remain unverified.
 - Palizade Shield registered successfully from the user's PowerShell session.
   Forge assigned the manifest ID and created development, staging and production.
-  Post-registration lint started; result pending. No deployment, install or live seeds yet.
+  No deployment, install or live seeds yet.
 - No secrets.
 
 ## Detector
@@ -60,7 +60,7 @@
 - 36 benign inputs reviewed (18/product); counts only.
 
 ## Next
-- Confirm lint and the existing demo site, deploy and install Jira. Enable MCP
+- Deploy to development, confirm the existing demo site and install Jira. Enable MCP
   before Confluence. Do not register the app again.
 - Verify UI Kit, action permissions, event delivery and write-back on that site.
 - Kept `app.rovo`: tag, description and keyword list match the
