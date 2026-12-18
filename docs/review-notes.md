@@ -24,3 +24,15 @@ Tests: 93 passed, 1 skipped (pinned replay). `tsc --noEmit` clean. Needs a `forg
 - Admin page location in Jira settings
 - Whether Confluence connects automatically from the sharing link
 - Byline dynamic properties run with user context
+
+## Later additions
+
+- `tests/demo-content.test.ts` locks the expected verdict and labels for every demo payload. If detector tuning breaks one, the suite fails. Update `docs/demo-content.md` and this test together.
+- `docs/media/architecture.png` (and `.svg`) is the closing slide for the video and a Devpost gallery image.
+
+## Suggested next steps for the build agent
+
+1. Pull, `npm test`, `forge deploy`, then finish the Confluence install and MCP checks from STATUS.md.
+2. Create the demo items from `docs/demo-content.md` on the demo site and record which ones match live.
+3. Production deploy and sharing link per `docs/judge-testing.md` Part 2.
+4. Optional, below the cut line: a `rovo:skill` module so Studio agents can add the check as a skill (verify the manifest shape with `forge lint` first).

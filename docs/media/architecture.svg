@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1080" viewBox="0 0 1920 1080"><defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#93A4BD"/></marker></defs>
+<rect width="1920" height="1080" fill="#0B1220"/>
+<text x="100" y="120" font-family="Inter" font-size="56" font-weight="700" fill="#E6EDF7" text-anchor="start">Palizade Shield</text>
+<text x="100" y="170" font-family="Inter" font-size="28" font-weight="400" fill="#93A4BD" text-anchor="start">Catches hidden instructions in Jira and Confluence before agents act on them</text>
+<text x="100" y="300" font-family="Inter" font-size="20" font-weight="600" fill="#93A4BD" text-anchor="start">CONTENT</text>
+<rect x="100" y="330" width="300" height="110" rx="14" fill="#111A2E" stroke="#2B3A55" stroke-width="2"/>
+<text x="128" y="378" font-family="Inter" font-size="30" font-weight="650" fill="#E6EDF7" text-anchor="start">Jira</text>
+<text x="128" y="414" font-family="Inter" font-size="22" font-weight="400" fill="#93A4BD" text-anchor="start">issues and comments</text>
+<rect x="100" y="480" width="300" height="110" rx="14" fill="#111A2E" stroke="#2B3A55" stroke-width="2"/>
+<text x="128" y="528" font-family="Inter" font-size="30" font-weight="650" fill="#E6EDF7" text-anchor="start">Confluence</text>
+<text x="128" y="564" font-family="Inter" font-size="22" font-weight="400" fill="#93A4BD" text-anchor="start">pages and comments</text>
+<rect x="470" y="250" width="860" height="620" rx="22" fill="none" stroke="#4C9AFF" stroke-width="2.5" stroke-dasharray="10 8"/>
+<text x="500" y="295" font-family="Inter" font-size="20" font-weight="700" fill="#4C9AFF" text-anchor="start">FORGE APP  ·  RUNS ON ATLASSIAN</text>
+<rect x="510" y="330" width="780" height="82" rx="14" fill="#16223B" stroke="#2B3A55" stroke-width="2"/>
+<text x="538" y="382" font-family="Inter" font-size="28" font-weight="650" fill="#E6EDF7" text-anchor="start">Triggers</text>
+<text x="770" y="382" font-family="Inter" font-size="22" font-weight="400" fill="#93A4BD" text-anchor="start">scan on create and edit</text>
+<line x1="900.0" y1="412" x2="900.0" y2="432" stroke="#93A4BD" stroke-width="3" marker-end="url(#a)"/>
+<rect x="510" y="434" width="780" height="82" rx="14" fill="#16223B" stroke="#2B3A55" stroke-width="2"/>
+<text x="538" y="486" font-family="Inter" font-size="28" font-weight="650" fill="#E6EDF7" text-anchor="start">Readers</text>
+<text x="770" y="486" font-family="Inter" font-size="22" font-weight="400" fill="#93A4BD" text-anchor="start">as the user for tools, as the app for scans</text>
+<line x1="900.0" y1="516" x2="900.0" y2="536" stroke="#93A4BD" stroke-width="3" marker-end="url(#a)"/>
+<rect x="510" y="538" width="780" height="82" rx="14" fill="#16223B" stroke="#2B3A55" stroke-width="2"/>
+<text x="538" y="590" font-family="Inter" font-size="28" font-weight="650" fill="#E6EDF7" text-anchor="start">Normalizers</text>
+<text x="770" y="590" font-family="Inter" font-size="22" font-weight="400" fill="#93A4BD" text-anchor="start">ADF and storage to text plus hidden structure</text>
+<line x1="900.0" y1="620" x2="900.0" y2="640" stroke="#93A4BD" stroke-width="3" marker-end="url(#a)"/>
+<rect x="510" y="642" width="780" height="82" rx="14" fill="#16223B" stroke="#2B3A55" stroke-width="2"/>
+<text x="538" y="694" font-family="Inter" font-size="28" font-weight="650" fill="#E6EDF7" text-anchor="start">Detectors</text>
+<text x="770" y="694" font-family="Inter" font-size="22" font-weight="400" fill="#93A4BD" text-anchor="start">Palizade heuristics plus Atlassian rules</text>
+<line x1="900.0" y1="724" x2="900.0" y2="744" stroke="#93A4BD" stroke-width="3" marker-end="url(#a)"/>
+<rect x="510" y="746" width="780" height="82" rx="14" fill="#16223B" stroke="#2B3A55" stroke-width="2"/>
+<text x="538" y="798" font-family="Inter" font-size="28" font-weight="650" fill="#E6EDF7" text-anchor="start">Policy</text>
+<text x="770" y="798" font-family="Inter" font-size="22" font-weight="400" fill="#93A4BD" text-anchor="start">YAML rules, fails closed</text>
+<line x1="400" y1="385" x2="504" y2="371" stroke="#93A4BD" stroke-width="3" marker-end="url(#a)"/>
+<line x1="400" y1="535" x2="504" y2="371" stroke="#93A4BD" stroke-width="3" marker-end="url(#a)"/>
+<text x="1400" y="270" font-family="Inter" font-size="20" font-weight="600" fill="#93A4BD" text-anchor="start">WHERE THE VERDICT GOES</text>
+<rect x="1400" y="300" width="420" height="92" rx="14" fill="#111A2E" stroke="#2B3A55" stroke-width="2"/>
+<rect x="1400" y="300" width="8" height="92" rx="4" fill="#FF6B6B"/>
+<text x="1430" y="340" font-family="Inter" font-size="25" font-weight="650" fill="#E6EDF7" text-anchor="start">Issue panel and page badge</text>
+<text x="1430" y="372" font-family="Inter" font-size="21" font-weight="400" fill="#93A4BD" text-anchor="start">people see the hidden text</text>
+<rect x="1400" y="412" width="420" height="92" rx="14" fill="#111A2E" stroke="#2B3A55" stroke-width="2"/>
+<rect x="1400" y="412" width="8" height="92" rx="4" fill="#F5CD47"/>
+<text x="1430" y="452" font-family="Inter" font-size="25" font-weight="650" fill="#E6EDF7" text-anchor="start">Label and verdict property</text>
+<text x="1430" y="484" font-family="Inter" font-size="21" font-weight="400" fill="#93A4BD" text-anchor="start">every reader sees the warning</text>
+<rect x="1400" y="524" width="420" height="92" rx="14" fill="#111A2E" stroke="#2B3A55" stroke-width="2"/>
+<rect x="1400" y="524" width="8" height="92" rx="4" fill="#4BCE97"/>
+<text x="1430" y="564" font-family="Inter" font-size="25" font-weight="650" fill="#E6EDF7" text-anchor="start">Rovo agent</text>
+<text x="1430" y="596" font-family="Inter" font-size="21" font-weight="400" fill="#93A4BD" text-anchor="start">checks before it answers</text>
+<rect x="1400" y="636" width="420" height="92" rx="14" fill="#111A2E" stroke="#2B3A55" stroke-width="2"/>
+<rect x="1400" y="636" width="8" height="92" rx="4" fill="#4BCE97"/>
+<text x="1430" y="676" font-family="Inter" font-size="25" font-weight="650" fill="#E6EDF7" text-anchor="start">MCP tools</text>
+<text x="1430" y="708" font-family="Inter" font-size="21" font-weight="400" fill="#93A4BD" text-anchor="start">Claude Code, Cursor, any client</text>
+<rect x="1400" y="748" width="420" height="92" rx="14" fill="#111A2E" stroke="#2B3A55" stroke-width="2"/>
+<rect x="1400" y="748" width="8" height="92" rx="4" fill="#4C9AFF"/>
+<text x="1430" y="788" font-family="Inter" font-size="25" font-weight="650" fill="#E6EDF7" text-anchor="start">Admin page</text>
+<text x="1430" y="820" font-family="Inter" font-size="21" font-weight="400" fill="#93A4BD" text-anchor="start">policy editor and audit log</text>
+<text x="960.0" y="985" font-family="Inter" font-size="26" font-weight="500" fill="#93A4BD" text-anchor="middle">No external calls  ·  No LLM calls  ·  Reads with each user's own permissions  ·  Never stores raw content</text>
+<line x1="1330" y1="787" x2="1360" y2="787" stroke="#93A4BD" stroke-width="3"/>
+<line x1="1360" y1="346" x2="1360" y2="794" stroke="#93A4BD" stroke-width="3"/>
+<line x1="1360" y1="346" x2="1394" y2="346" stroke="#93A4BD" stroke-width="3" marker-end="url(#a)"/>
+<line x1="1360" y1="458" x2="1394" y2="458" stroke="#93A4BD" stroke-width="3" marker-end="url(#a)"/>
+<line x1="1360" y1="570" x2="1394" y2="570" stroke="#93A4BD" stroke-width="3" marker-end="url(#a)"/>
+<line x1="1360" y1="682" x2="1394" y2="682" stroke="#93A4BD" stroke-width="3" marker-end="url(#a)"/>
+<line x1="1360" y1="794" x2="1394" y2="794" stroke="#93A4BD" stroke-width="3" marker-end="url(#a)"/>
+</svg>
