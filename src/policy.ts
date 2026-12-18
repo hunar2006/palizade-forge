@@ -90,6 +90,14 @@ rules:
 `;
 
 const ACTIONS = new Set<string>(["allow", "sanitize", "block"]);
+const SOURCES = new Set<string>(["jira_issue", "jira_comment", "confluence_page", "confluence_comment"]);
+const BOOLEAN_CONDITION_KEYS = [
+  "author_external",
+  "hidden_unicode_detected",
+  "secret_detected"
+] as const;
+
+type ConditionResult = "match" | "no-match" | "unknown" | "error";
 
 const actionSchema = z.enum(["allow", "sanitize", "block"]);
 const sourceSchema = z.enum(["jira_issue", "jira_comment", "confluence_page", "confluence_comment"]);
@@ -121,9 +129,26 @@ const policyDocumentSchema = z.object({
   version: z.literal(1),
   defaults: z.object({
     action: actionSchema.default("allow"),
-    on_error: actionSchema.default("block")
+    on_error: z.literal("block").default("block")
   }).strict().default({ action: "allow", on_error: "block" }),
-  rules: z.array(policyRuleSchema).default([])
+  rules: z.array(policyRuleSchema).min(1, "Policy must contain at least one rule.").superRefine((rules, ctx) => {
+    const seen = new Set<string>();
+    for (let i = 0; i < rules.length; i += 1) {
+      const rule = rules[i];
+      if (!rule) {
+        continue;
+      }
+      if (seen.has(rule.id)) {
+        ctx.addIssue({
+          code: "custom",
+          path: [i, "id"],
+          message: `Duplicate rule id "${rule.id}"`
+        });
+      } else {
+        seen.add(rule.id);
+      }
+    }
+  })
 }).strict();
 
 interface FormattedIssue {
@@ -200,58 +225,109 @@ export function parsePolicy(yamlText: string): Policy {
   return parsed.data;
 }
 
+function policyError(): PolicyDecision {
+  return { verdict: "block", policy_rule: "policy-error" };
+}
+
 export function evaluatePolicy(policy: Policy, input: PolicyInput): PolicyDecision {
-  let onError: PolicyAction = "block";
   try {
-    if (isPolicyAction(policy?.defaults?.on_error)) {
-      onError = policy.defaults.on_error;
-    }
     if (!input || typeof input !== "object") {
-      return { verdict: onError, policy_rule: "policy-error" };
+      return policyError();
     }
     if (typeof input.score !== "number" || !Number.isFinite(input.score) || input.score < 0 || input.score > 1) {
       return { verdict: "block", policy_rule: "invalid-score" };
     }
-    if (!policy || !Array.isArray(policy.rules) || !isPolicyAction(policy.defaults?.action) || !Array.isArray(input.labels)) {
-      return { verdict: onError, policy_rule: "policy-error" };
+    if (
+      !policy ||
+      typeof policy !== "object" ||
+      !Array.isArray(policy.rules) ||
+      !isPolicyAction(policy.defaults?.action) ||
+      !isPolicySource(input.source) ||
+      !isStringArray(input.labels) ||
+      !isOptionalBoolean(input.author_external) ||
+      !isOptionalBoolean(input.hidden_unicode_detected) ||
+      !isOptionalBoolean(input.secret_detected)
+    ) {
+      return policyError();
     }
 
     for (const rule of policy.rules) {
-      if (!rule || typeof rule.id !== "string" || !isPolicyAction(rule.action)) {
-        return { verdict: onError, policy_rule: "policy-error" };
+      if (
+        !rule ||
+        typeof rule !== "object" ||
+        typeof rule.id !== "string" ||
+        rule.id.length === 0 ||
+        !isPolicyAction(rule.action)
+      ) {
+        return policyError();
       }
       if (
         rule.when !== undefined &&
         (typeof rule.when !== "object" || rule.when === null || Array.isArray(rule.when))
       ) {
-        return { verdict: onError, policy_rule: "policy-error" };
+        return policyError();
       }
-      if (matchesRule(rule, input)) {
+      const result = matchesRule(rule, input);
+      if (result === "error" || result === "unknown") {
+        return policyError();
+      }
+      if (result === "match") {
         return { verdict: rule.action, policy_rule: rule.id };
       }
     }
     return { verdict: policy.defaults.action, policy_rule: "default" };
   } catch {
-    return { verdict: onError, policy_rule: "policy-error" };
+    return policyError();
   }
 }
 
-function matchesRule(rule: PolicyRule, input: PolicyInput): boolean {
+function matchesRule(rule: PolicyRule, input: PolicyInput): ConditionResult {
   if (!rule.when) {
-    return true;
+    return "match";
   }
   return matchesCondition(rule.when, input);
 }
 
-function matchesCondition(condition: PolicyCondition, input: PolicyInput): boolean {
-  if (!matchesMaybeArray(condition.source, input.source)) return false;
-  if (condition.author_external !== undefined && Boolean(input.author_external) !== condition.author_external) return false;
-  if (condition.hidden_unicode_detected !== undefined && Boolean(input.hidden_unicode_detected) !== condition.hidden_unicode_detected) return false;
-  if (condition.secret_detected !== undefined && Boolean(input.secret_detected) !== condition.secret_detected) return false;
-  if (condition.detector_score_gte !== undefined && input.score < condition.detector_score_gte) return false;
-  if (condition.detector_score_lt !== undefined && input.score >= condition.detector_score_lt) return false;
-  if (condition.labels_any && !condition.labels_any.some((label) => input.labels.includes(label))) return false;
-  return true;
+function matchesCondition(condition: PolicyCondition, input: PolicyInput): ConditionResult {
+  if (condition.source !== undefined && !isPolicySourceOrArray(condition.source)) {
+    return "error";
+  }
+  if (condition.detector_score_gte !== undefined && !isFiniteNumber(condition.detector_score_gte)) {
+    return "error";
+  }
+  if (condition.detector_score_lt !== undefined && !isFiniteNumber(condition.detector_score_lt)) {
+    return "error";
+  }
+  if (condition.labels_any !== undefined && !isStringArray(condition.labels_any)) {
+    return "error";
+  }
+  for (const key of BOOLEAN_CONDITION_KEYS) {
+    const expected = condition[key];
+    if (expected !== undefined && typeof expected !== "boolean") {
+      return "error";
+    }
+  }
+
+  if (!matchesMaybeArray(condition.source, input.source)) return "no-match";
+  if (condition.detector_score_gte !== undefined && input.score < condition.detector_score_gte) return "no-match";
+  if (condition.detector_score_lt !== undefined && input.score >= condition.detector_score_lt) return "no-match";
+  if (condition.labels_any !== undefined && !condition.labels_any.some((label) => input.labels.includes(label))) return "no-match";
+
+  let hasUnknown = false;
+  for (const key of BOOLEAN_CONDITION_KEYS) {
+    const expected = condition[key];
+    if (expected === undefined) {
+      continue;
+    }
+    const actual = input[key];
+    if (actual === undefined) {
+      hasUnknown = true;
+    } else if (actual !== expected) {
+      return "no-match";
+    }
+  }
+
+  return hasUnknown ? "unknown" : "match";
 }
 
 function matchesMaybeArray<T extends string>(expected: T | T[] | undefined, actual: T | undefined): boolean {
@@ -266,6 +342,45 @@ function matchesMaybeArray<T extends string>(expected: T | T[] | undefined, actu
 
 function isPolicyAction(value: unknown): value is PolicyAction {
   return typeof value === "string" && ACTIONS.has(value);
+}
+
+function isPolicySource(value: unknown): value is PolicySource {
+  return typeof value === "string" && SOURCES.has(value);
+}
+
+function isPolicySourceOrArray(value: unknown): value is PolicySource | PolicySource[] {
+  if (isPolicySource(value)) {
+    return true;
+  }
+  if (!Array.isArray(value)) {
+    return false;
+  }
+  for (let i = 0; i < value.length; i += 1) {
+    if (!(i in value) || !isPolicySource(value[i])) {
+      return false;
+    }
+  }
+  return true;
+}
+
+function isStringArray(value: unknown): value is string[] {
+  if (!Array.isArray(value)) {
+    return false;
+  }
+  for (let i = 0; i < value.length; i += 1) {
+    if (!(i in value) || typeof value[i] !== "string") {
+      return false;
+    }
+  }
+  return true;
+}
+
+function isOptionalBoolean(value: unknown): value is boolean | undefined {
+  return value === undefined || typeof value === "boolean";
+}
+
+function isFiniteNumber(value: unknown): value is number {
+  return typeof value === "number" && Number.isFinite(value);
 }
 
 function formatPath(path: readonly PropertyKey[]): string {
