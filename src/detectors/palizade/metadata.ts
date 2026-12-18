@@ -88,13 +88,13 @@ export function escapeNonPrinting(text: string): string {
     if (char === "\\") {
       output += "\\\\";
     } else if (char === "\n") {
-      output += "\n";
+      output += "\\n";
     } else if (char === "\r") {
-      output += "\r";
+      output += "\\r";
     } else if (char === "\t") {
-      output += "\t";
+      output += "\\t";
     } else if (isHiddenCodePoint(cp) || /[\p{Cc}\p{Cf}\p{Co}\p{Cn}\p{Zl}\p{Zp}]/u.test(char) || (/\p{Zs}/u.test(char) && char !== " ")) {
-      output += `\u{${cp.toString(16).toUpperCase()}}`;
+      output += `\\u{${cp.toString(16).toUpperCase()}}`;
     } else {
       output += char;
     }
