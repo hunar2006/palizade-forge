@@ -13,7 +13,9 @@
 - Tool contracts: 22 tests passed. Reader, trigger and write-back tests use mocks.
 - Jira panel, Confluence byline and admin UI implemented; not verified on a site.
 - Scan and audit metadata use KVS transactions; admin query returns up to 20 entries.
-- Env credentials pending.
+- CLI 16.2.0: `forge whoami` failed in PowerShell and Git Bash.
+  `forge lint` stopped at `NOT_LOGGED_IN` before validating the manifest.
+  No site provisioned, app registered, deployment, install or live seeding this run.
 - No secrets.
 
 ## Detector
@@ -39,7 +41,9 @@
 
 ## Environment
 - Docs pulled @ `d654316`; prior work pushed `49ba599`.
-- Node 24.18.0; Forge CLI 14.2.0 verified.
+- Global Forge CLI upgraded to 16.2.0. System Node 24.18.0 is too old.
+  Used Node 24.24.0 from `node_modules/node-win-x64/bin` on the process PATH
+  (local, unsaved; not part of the deployed app).
 - Local npm approved.
 - Forge UI Kit dependencies installed locally. `npm ls --depth=0` passes.
 - Install reported 8 high-severity dependency findings and React peer warnings.
@@ -47,10 +51,13 @@
 - 36 benign inputs reviewed (18/product); counts only.
 
 ## Next
-- Verify UI Kit, action permissions, event delivery and write-back on a test site
-  after registration and deployment are authorized.
-- Resolve CLI compatibility before deploy: both CLI 14.2.0 and the local
-  `@forge/manifest` 13.11.0 schema reject `app.rovo`. App ID is a placeholder.
+- Confirm CLI authentication, lint, provision the demo site, register the app
+  (ID still a placeholder), deploy and install Jira. Enable MCP before Confluence.
+- Verify UI Kit, action permissions, event delivery and write-back on that site.
+- Kept `app.rovo`: tag, description and keyword list match the
+  [manifest reference](https://developer.atlassian.com/platform/forge/manifest-reference/#rovo-metadata).
+  Static schema 13.11.0 rejects the key; [the Dec 15 report](https://community.developer.atlassian.com/t/104841)
+  distinguishes that schema issue from authenticated CLI validation.
 
 ## Caveats
 - Upstream replay fixtures external/read-only/offline; no redistribution.
