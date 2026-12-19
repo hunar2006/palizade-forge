@@ -6,7 +6,7 @@ import { redactSpans, spotlightText } from "./detectors/palizade/text";
 import type { DetectionSpan } from "./detectors/palizade/types";
 import { riskForScore, scanText } from "./detectors/scan";
 import type { Normalized } from "./normalize/types";
-import { evaluatePolicy } from "./policy";
+import { evaluatePolicy, findBlockedTerms } from "./policy";
 import type { Policy, PolicyAction, PolicyDecision, PolicySource } from "./policy";
 
 export type ToolRisk = "none" | "low" | "medium" | "high";
@@ -47,6 +47,8 @@ export interface ToolResult {
 export interface ToolOptions {
   /** Attach readable excerpts of flagged text. Use only for UI surfaces shown to the reader. */
   excerpts?: boolean;
+  /** Report blocked-term matches as findings. Admin policy playground only: it reveals the term list. */
+  blockedTermFindings?: boolean;
 }
 
 const MAX_EXCERPT = 240;
@@ -68,6 +70,8 @@ interface EvaluatedField {
   validSpans: DetectionSpan[];
   hasInvalidSpan: boolean;
   coveredLabels: Set<string>;
+  /** Matches of the deciding rule's blocked terms; such a field is never released in safe content. */
+  termSpans: Array<{ start: number; end: number }>;
 }
 
 const ISSUE_KEY_RE = /^[A-Z][A-Z0-9_]{1,63}-[1-9][0-9]{0,19}$/;
@@ -77,6 +81,8 @@ const MAX_RESCAN_LENGTH = 64 * 1024;
 const WITHHELD_TEXT = "[WITHHELD: field could not be reliably redacted]";
 const DEFAULT_LABEL = "suspicious-content";
 const DEFAULT_REASON = "Flagged as potential prompt injection or suspicious content.";
+const BLOCKED_TERM_LABEL = "blocked-term";
+const BLOCKED_TERM_REASON = "Matches a term on the policy's blocked terms list.";
 
 const VALID_SOURCES = new Set<string>([
   "jira_issue",
@@ -154,140 +160,7 @@ export function createTools(deps: ToolDeps, options: ToolOptions = {}): Tools {
       return deny("access-denied", "Unable to access requested content.");
     }
 
-    if (!Array.isArray(rawFields)) {
-      return deny("access-denied", "Unable to access requested content.");
-    }
-    const fields: Field[] = [];
-    for (let i = 0; i < rawFields.length; i += 1) {
-      if (!(i in rawFields) || !isValidField(rawFields[i])) {
-        return deny("access-denied", "Unable to access requested content.");
-      }
-      fields.push(rawFields[i]);
-    }
-
-    let policy: Policy;
-    try {
-      policy = await deps.readPolicy();
-    } catch {
-      return deny("policy-error", "Policy is unavailable.");
-    }
-
-    const hasInspectableContent = fields.some(
-      (field) => field.normalized.text.trim().length > 0 || field.normalized.signals.length > 0
-    );
-    if (!hasInspectableContent) {
-      return deny("no-content", "No inspectable content available.");
-    }
-
-    const evaluated: EvaluatedField[] = [];
-    const findings: ToolFinding[] = [];
-    let verdict: PolicyAction = "allow";
-    let policyRule = "default";
-    let winningRank = -1;
-    let winningScore = -1;
-    let maxScore = 0;
-
-    for (const field of fields) {
-      let scan: ScanOutcome;
-      try {
-        scan = await scanNormalized(field.normalized);
-      } catch {
-        return deny("scan-error", "Unable to inspect content safely.");
-      }
-
-      if (!scan || !isValidScore(scan.score)) {
-        return deny("scan-error", "Unable to inspect content safely.");
-      }
-
-      const hiddenUnicodeDetected =
-        scan.labels.includes("hidden_unicode") ||
-        scan.labels.includes("invisible-control-unicode");
-
-      const decision = evaluatePolicy(policy, {
-        score: scan.score,
-        labels: scan.labels,
-        source: field.source,
-        author_external: field.author_external,
-        hidden_unicode_detected: hiddenUnicodeDetected,
-      });
-
-      if (!isPolicyAction(decision.verdict)) {
-        return deny("policy-error", "Policy is unavailable.");
-      }
-
-      const score = scan.score;
-      if (score > maxScore) {
-        maxScore = score;
-      }
-
-      const rank = VERDICT_RANK[decision.verdict];
-      if (rank > winningRank || (rank === winningRank && score > winningScore)) {
-        winningRank = rank;
-        winningScore = score;
-        verdict = decision.verdict;
-        policyRule = decision.policy_rule;
-      }
-
-      const { validSpans, hasInvalidSpan, coveredLabels } = inspectSpans(
-        field.normalized.text,
-        scan.spans ?? []
-      );
-
-      for (const span of validSpans) {
-        const label = span.label && span.label.length > 0 ? span.label : DEFAULT_LABEL;
-        const finding: ToolFinding = {
-          label,
-          field: field.field,
-          start: span.start,
-          end: span.end,
-          reason: reasonForLabel(label),
-        };
-        if (options.excerpts) finding.excerpt = makeExcerpt(field.normalized.text, span.start, span.end);
-        findings.push(finding);
-      }
-
-      for (const label of scan.labels) {
-        if (!isLabelCovered(label, coveredLabels)) {
-          findings.push({
-            label,
-            field: field.field,
-            start: 0,
-            end: 0,
-            reason: reasonForLabel(label),
-          });
-        }
-      }
-
-      evaluated.push({ field, scan, decision, validSpans, hasInvalidSpan, coveredLabels });
-    }
-
-    const result: ToolResult = {
-      verdict,
-      risk: riskForScore(maxScore),
-      score: maxScore,
-      findings,
-      policy_rule: policyRule,
-    };
-
-    if (includeSafeContent && verdict !== "block") {
-      try {
-        const parts: string[] = [];
-        for (const item of evaluated) {
-          const sourceLabel = formatSourceLabel(item.field);
-          if (verdict === "allow") {
-            parts.push(spotlightText(item.field.normalized.text, sourceLabel));
-          } else {
-            const safeBody = await sanitizeField(item);
-            parts.push(spotlightText(safeBody, sourceLabel));
-          }
-        }
-        result.safe_content = parts.join("\n\n");
-      } catch {
-        return deny("scan-error", "Unable to inspect content safely.");
-      }
-    }
-
-    return result;
+    return evaluateFields(rawFields, deps.readPolicy, includeSafeContent, options);
   }
 
   return {
@@ -301,6 +174,177 @@ export function createTools(deps: ToolDeps, options: ToolOptions = {}): Tools {
       return run("either", payload, true);
     },
   };
+}
+
+/**
+ * Scans already read fields and applies a policy: the shared core of the tools and the admin playground.
+ * Pure apart from readPolicy: it never writes, audits, or logs.
+ */
+export async function evaluateFields(
+  rawFields: unknown,
+  readPolicy: () => Promise<Policy>,
+  includeSafeContent: boolean,
+  options: ToolOptions = {}
+): Promise<ToolResult> {
+  if (!Array.isArray(rawFields)) {
+    return deny("access-denied", "Unable to access requested content.");
+  }
+  const fields: Field[] = [];
+  for (let i = 0; i < rawFields.length; i += 1) {
+    if (!(i in rawFields) || !isValidField(rawFields[i])) {
+      return deny("access-denied", "Unable to access requested content.");
+    }
+    fields.push(rawFields[i]);
+  }
+
+  let policy: Policy;
+  try {
+    policy = await readPolicy();
+  } catch {
+    return deny("policy-error", "Policy is unavailable.");
+  }
+
+  const hasInspectableContent = fields.some(
+    (field) => field.normalized.text.trim().length > 0 || field.normalized.signals.length > 0
+  );
+  if (!hasInspectableContent) {
+    return deny("no-content", "No inspectable content available.");
+  }
+
+  const evaluated: EvaluatedField[] = [];
+  const findings: ToolFinding[] = [];
+  let verdict: PolicyAction = "allow";
+  let policyRule = "default";
+  let winningRank = -1;
+  let winningScore = -1;
+  let maxScore = 0;
+
+  for (const field of fields) {
+    let scan: ScanOutcome;
+    try {
+      scan = await scanNormalized(field.normalized);
+    } catch {
+      return deny("scan-error", "Unable to inspect content safely.");
+    }
+
+    if (!scan || !isValidScore(scan.score)) {
+      return deny("scan-error", "Unable to inspect content safely.");
+    }
+
+    const hiddenUnicodeDetected =
+      scan.labels.includes("hidden_unicode") ||
+      scan.labels.includes("invisible-control-unicode");
+
+    const decision = evaluatePolicy(policy, {
+      score: scan.score,
+      labels: scan.labels,
+      source: field.source,
+      author_external: field.author_external,
+      hidden_unicode_detected: hiddenUnicodeDetected,
+      text: field.normalized.text,
+    });
+
+    if (!isPolicyAction(decision.verdict)) {
+      return deny("policy-error", "Policy is unavailable.");
+    }
+
+    let termSpans: Array<{ start: number; end: number }> = [];
+    const terms = policy.rules.find((rule) => rule.id === decision.policy_rule)?.when?.blocked_terms_any;
+    if (terms !== undefined) {
+      try {
+        termSpans = findBlockedTerms(terms, field.normalized.text);
+      } catch {
+        return deny("policy-error", "Policy is unavailable.");
+      }
+    }
+
+    const score = scan.score;
+    if (score > maxScore) {
+      maxScore = score;
+    }
+
+    const rank = VERDICT_RANK[decision.verdict];
+    if (rank > winningRank || (rank === winningRank && score > winningScore)) {
+      winningRank = rank;
+      winningScore = score;
+      verdict = decision.verdict;
+      policyRule = decision.policy_rule;
+    }
+
+    const { validSpans, hasInvalidSpan, coveredLabels } = inspectSpans(
+      field.normalized.text,
+      scan.spans ?? []
+    );
+
+    for (const span of validSpans) {
+      const label = span.label && span.label.length > 0 ? span.label : DEFAULT_LABEL;
+      const finding: ToolFinding = {
+        label,
+        field: field.field,
+        start: span.start,
+        end: span.end,
+        reason: reasonForLabel(label),
+      };
+      if (options.excerpts) finding.excerpt = makeExcerpt(field.normalized.text, span.start, span.end);
+      findings.push(finding);
+    }
+
+    for (const label of scan.labels) {
+      if (!isLabelCovered(label, coveredLabels)) {
+        findings.push({
+          label,
+          field: field.field,
+          start: 0,
+          end: 0,
+          reason: reasonForLabel(label),
+        });
+      }
+    }
+
+    if (options.blockedTermFindings) {
+      for (const span of termSpans) {
+        const finding: ToolFinding = {
+          label: BLOCKED_TERM_LABEL,
+          field: field.field,
+          start: span.start,
+          end: span.end,
+          reason: BLOCKED_TERM_REASON,
+        };
+        if (options.excerpts) finding.excerpt = makeExcerpt(field.normalized.text, span.start, span.end);
+        findings.push(finding);
+      }
+    }
+
+    evaluated.push({ field, scan, decision, validSpans, hasInvalidSpan, coveredLabels, termSpans });
+  }
+
+  const result: ToolResult = {
+    verdict,
+    risk: riskForScore(maxScore),
+    score: maxScore,
+    findings,
+    policy_rule: policyRule,
+  };
+
+  if (includeSafeContent && verdict !== "block") {
+    try {
+      const parts: string[] = [];
+      for (const item of evaluated) {
+        const sourceLabel = formatSourceLabel(item.field);
+        if (verdict === "allow") {
+          parts.push(spotlightText(item.field.normalized.text, sourceLabel));
+        } else {
+          const safeBody = await sanitizeField(item);
+          parts.push(spotlightText(safeBody, sourceLabel));
+        }
+      }
+      result.safe_content = parts.join("\n\n");
+    } catch {
+      return deny("scan-error", "Unable to inspect content safely.");
+    }
+  }
+
+  return result;
 }
 
 function deny(policyRule: string, error: string): ToolResult {
@@ -512,6 +556,9 @@ function isLabelCovered(label: string, coveredLabels: ReadonlySet<string>): bool
 async function sanitizeField(item: EvaluatedField): Promise<string> {
   const { field, scan, decision, validSpans, hasInvalidSpan, coveredLabels } = item;
   const text = field.normalized.text;
+  if (item.termSpans.length > 0) {
+    return WITHHELD_TEXT;
+  }
   const needsRedaction =
     decision.verdict === "sanitize" ||
     scan.score > 0 ||

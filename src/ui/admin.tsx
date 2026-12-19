@@ -4,6 +4,7 @@ import { invoke } from "@forge/bridge";
 import ForgeReconciler, {
   Box,
   Button,
+  ButtonGroup,
   DynamicTable,
   ErrorMessage,
   Heading,
@@ -11,6 +12,8 @@ import ForgeReconciler, {
   Inline,
   Label,
   LoadingButton,
+  Lozenge,
+  RadioGroup,
   RequiredAsterisk,
   SectionMessage,
   Spinner,
@@ -18,6 +21,7 @@ import ForgeReconciler, {
   Text,
   TextArea
 } from "@forge/react";
+import { POLICY_TEMPLATES } from "../templates";
 
 interface AuditEntry {
   ts: string;
@@ -36,6 +40,47 @@ interface SavePolicyResponse {
   ok: boolean;
   error?: string;
 }
+
+interface PreviewFinding {
+  label: string;
+  reason: string;
+  excerpt?: string;
+}
+
+interface PreviewResult {
+  verdict: string;
+  risk: string;
+  score: number;
+  policy_rule: string;
+  findings: PreviewFinding[];
+  error?: string;
+}
+
+type PreviewResponse = { ok: true; result: PreviewResult } | { ok: false; error: string };
+
+const VERDICT_APPEARANCE: Record<string, "success" | "warning" | "danger"> = {
+  allow: "success",
+  sanitize: "warning",
+  block: "danger"
+};
+
+const sourceOptions = [
+  { name: "previewSource", value: "jira_issue", label: "Jira issue" },
+  { name: "previewSource", value: "confluence_page", label: "Confluence page" }
+];
+
+const policyOptions = [
+  { name: "previewPolicy", value: "active", label: "Current stored policy" },
+  { name: "previewPolicy", value: "draft", label: "Unsaved editor draft" }
+];
+
+const findingsHead = {
+  cells: [
+    { key: "label", content: "Finding", width: 22, shouldTruncate: true },
+    { key: "reason", content: "Reason", width: 38 },
+    { key: "excerpt", content: "Excerpt", width: 40 }
+  ]
+};
 
 const auditHead = {
   cells: [
@@ -84,6 +129,29 @@ function parseSavePolicyResponse(value: unknown): SavePolicyResponse {
   return typeof error === "string" ? { ok, error } : { ok };
 }
 
+function parsePreviewResponse(value: unknown): PreviewResponse {
+  if (isRecord(value) && value.ok === false && typeof value.error === "string") {
+    return { ok: false, error: value.error };
+  }
+  const result = isRecord(value) && value.ok === true ? value.result : undefined;
+  if (
+    isRecord(result) &&
+    typeof result.verdict === "string" &&
+    typeof result.risk === "string" &&
+    typeof result.score === "number" &&
+    typeof result.policy_rule === "string" &&
+    Array.isArray(result.findings) &&
+    result.findings.every((finding) => isRecord(finding) &&
+      typeof finding.label === "string" &&
+      typeof finding.reason === "string" &&
+      (finding.excerpt === undefined || typeof finding.excerpt === "string")) &&
+    (result.error === undefined || typeof result.error === "string")
+  ) {
+    return { ok: true, result: result as unknown as PreviewResult };
+  }
+  throw new Error("The preview service returned an unexpected response.");
+}
+
 function describeError(error: unknown, fallback: string): string {
   if (error instanceof Error && error.message.trim().length > 0) {
     return error.message;
@@ -105,6 +173,13 @@ function App() {
   const [validationError, setValidationError] = useState<string | null>(null);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [saveSucceeded, setSaveSucceeded] = useState(false);
+  const [loadedTemplate, setLoadedTemplate] = useState<string | null>(null);
+  const [sample, setSample] = useState("");
+  const [previewSource, setPreviewSource] = useState("jira_issue");
+  const [previewPolicy, setPreviewPolicy] = useState("active");
+  const [isPreviewing, setIsPreviewing] = useState(false);
+  const [previewError, setPreviewError] = useState<string | null>(null);
+  const [preview, setPreview] = useState<PreviewResult | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -163,6 +238,53 @@ function App() {
     setValidationError(null);
     setSaveError(null);
     setSaveSucceeded(false);
+    setLoadedTemplate(null);
+  };
+
+  const findingRows = useMemo(() => (preview?.findings ?? []).map((finding, index) => ({
+    key: `finding-${index}`,
+    cells: [
+      { key: `finding-${index}-label`, content: finding.label },
+      { key: `finding-${index}-reason`, content: finding.reason },
+      { key: `finding-${index}-excerpt`, content: finding.excerpt ?? "" }
+    ]
+  })), [preview]);
+
+  // Fills the editor only. Saving stays a separate, explicit step.
+  const loadTemplate = (label: string, templateYaml: string) => {
+    setYaml(templateYaml);
+    clearSaveFeedback();
+    setLoadedTemplate(label);
+  };
+
+  const runPreview = async () => {
+    if (isPreviewing) {
+      return;
+    }
+    setPreview(null);
+    setPreviewError(null);
+    if (sample.trim().length === 0) {
+      setPreviewError("Paste some sample text to preview.");
+      return;
+    }
+    setIsPreviewing(true);
+    try {
+      const response = parsePreviewResponse(await invoke<unknown>("previewPolicy", {
+        text: sample,
+        source: previewSource,
+        policy: previewPolicy,
+        ...(previewPolicy === "draft" ? { yaml } : {})
+      }));
+      if (response.ok) {
+        setPreview(response.result);
+      } else {
+        setPreviewError(response.error);
+      }
+    } catch (error) {
+      setPreviewError(describeError(error, "Unable to run the preview."));
+    } finally {
+      setIsPreviewing(false);
+    }
   };
 
   const savePolicy = async () => {
@@ -244,6 +366,12 @@ function App() {
           </SectionMessage>
         ) : null}
 
+        {loadedTemplate ? (
+          <SectionMessage appearance="information" title={`${loadedTemplate} template loaded`}>
+            <Text>The editor now holds the template. Nothing is saved until you select Save policy.</Text>
+          </SectionMessage>
+        ) : null}
+
         {saveError ? (
           <SectionMessage appearance="error" title="Policy could not be saved">
             <Text>{saveError}</Text>
@@ -251,6 +379,19 @@ function App() {
         ) : null}
 
         <Stack space="space.100">
+          <ButtonGroup label="Policy templates">
+            {POLICY_TEMPLATES.map((template) => (
+              <Button
+                key={template.key}
+                appearance="default"
+                type="button"
+                onClick={() => loadTemplate(template.label, template.yaml)}
+                isDisabled={isSaving}
+              >
+                {`Load ${template.label}`}
+              </Button>
+            ))}
+          </ButtonGroup>
           <Label labelFor="policy-yaml">
             Policy YAML
             <RequiredAsterisk />
@@ -275,7 +416,10 @@ function App() {
           {validationError ? (
             <ErrorMessage>{validationError}</ErrorMessage>
           ) : (
-            <HelperMessage>YAML is validated when the policy is saved.</HelperMessage>
+            <HelperMessage>
+              YAML is validated when the policy is saved. To block project names or other words, add a rule with
+              blocked_terms_any, a list of literal, case-insensitive, whole-word terms.
+            </HelperMessage>
           )}
           <Inline space="space.100" alignInline="start">
             <LoadingButton
@@ -296,6 +440,83 @@ function App() {
               Revert changes
             </Button>
           </Inline>
+        </Stack>
+
+        <Stack space="space.100">
+          <Heading size="medium">Policy playground</Heading>
+          <Text>
+            Preview how a policy treats sample text. Nothing is saved, audited, or read from Jira or Confluence.
+          </Text>
+          <Label labelFor="preview-sample">
+            Sample text
+            <RequiredAsterisk />
+          </Label>
+          <TextArea
+            id="preview-sample"
+            name="previewSample"
+            value={sample}
+            onChange={(event) => {
+              setSample(event.target.value);
+              setPreviewError(null);
+            }}
+            isDisabled={isPreviewing}
+            minimumRows={5}
+            maxHeight="240px"
+            resize="vertical"
+          />
+          <Text>Treat the text as</Text>
+          <RadioGroup
+            name="previewSource"
+            options={sourceOptions}
+            value={previewSource}
+            onChange={(event) => setPreviewSource(event.target.value)}
+            isDisabled={isPreviewing}
+          />
+          <Text>Evaluate with</Text>
+          <RadioGroup
+            name="previewPolicy"
+            options={policyOptions}
+            value={previewPolicy}
+            onChange={(event) => setPreviewPolicy(event.target.value)}
+            isDisabled={isPreviewing}
+          />
+          <Inline alignInline="start">
+            <LoadingButton
+              appearance="primary"
+              type="button"
+              onClick={runPreview}
+              isLoading={isPreviewing}
+              isDisabled={isPreviewing}
+            >
+              Run preview
+            </LoadingButton>
+          </Inline>
+          {previewError ? (
+            <SectionMessage appearance="error" title="Preview failed">
+              <Text>{previewError}</Text>
+            </SectionMessage>
+          ) : null}
+          {preview ? (
+            <Stack space="space.100">
+              <Inline space="space.100" alignBlock="center">
+                <Text>Verdict</Text>
+                <Lozenge appearance={VERDICT_APPEARANCE[preview.verdict] ?? "default"} isBold>
+                  {preview.verdict}
+                </Lozenge>
+                <Text>{`Risk: ${preview.risk}`}</Text>
+                <Text>{`Score: ${preview.score.toFixed(2)}`}</Text>
+                <Text>{`Rule: ${preview.policy_rule}`}</Text>
+              </Inline>
+              {preview.error ? <Text>{preview.error}</Text> : null}
+              <DynamicTable
+                caption="Findings"
+                head={findingsHead}
+                rows={findingRows}
+                emptyView={<Text>No findings.</Text>}
+                isFixedSize
+              />
+            </Stack>
+          ) : null}
         </Stack>
 
         <DynamicTable

@@ -102,6 +102,7 @@ async function runBackgroundScan(
         source: field.source,
         ...(field.author_external !== undefined ? { author_external: field.author_external } : {}),
         hidden_unicode_detected: hiddenUnicodeDetected,
+        text: field.normalized.text,
       });
 
       if (

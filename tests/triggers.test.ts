@@ -73,3 +73,22 @@ it("audits a scan whose Jira write failed, retries next time and hides SDK detai
   expect(mocks.writeBack).toHaveBeenCalledTimes(2);
   expect(mocks.saveScan.mock.calls[1][2].hash).not.toMatch(/writeback-failed/);
 });
+
+it("enforces blocked terms in background scans without storing the term", async () => {
+  mocks.readPolicy.mockResolvedValue(parsePolicy(`version: 1
+rules:
+  - id: block-codenames
+    when:
+      blocked_terms_any: ["Project Phoenix"]
+    action: block
+`));
+  mocks.readIssueAsApp.mockResolvedValue([
+    { field: "summary", source: "jira_issue", normalized: normalizeStorage("Plan for project  PHOENIX") },
+  ]);
+  mocks.writeBack.mockResolvedValue({ labelApplied: true });
+  await scanJira(issue);
+  expect(mocks.writeBack).toHaveBeenCalledWith("jira", "123", { risk: "none", verdict: "block", score: 0 });
+  const record = mocks.saveScan.mock.calls[0][2];
+  expect(record).toMatchObject({ verdict: "block", policy_rule: "block-codenames" });
+  expect(JSON.stringify(record).toLowerCase()).not.toContain("phoenix");
+});

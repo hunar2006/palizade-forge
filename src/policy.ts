@@ -5,11 +5,12 @@
 // and conditions to Shield inputs (detector_score_gte, detector_score_lt, labels_any,
 // hidden_unicode_detected, secret_detected, source, author_external); added strict defaults schema,
 // strict YAML parsing with alias/warning rejection and line-numbered errors (written without copying
-// errors.ts), invalid-score fail-closed handling, and DEFAULT_POLICY_YAML.
+// errors.ts), invalid-score fail-closed handling, DEFAULT_POLICY_YAML, and the blocked_terms_any condition.
 
 import { LineCounter, isMap, isNode, isPair, isScalar, isSeq, parseDocument, visit } from "yaml";
 import type { Document } from "yaml";
 import { z } from "zod";
+import { BALANCED_POLICY_YAML } from "./templates";
 
 export type PolicyAction = "allow" | "sanitize" | "block";
 export type PolicySource = "jira_issue" | "jira_comment" | "confluence_page" | "confluence_comment";
@@ -22,6 +23,7 @@ export interface PolicyCondition {
   secret_detected?: boolean | undefined;
   source?: PolicySource | PolicySource[] | undefined;
   author_external?: boolean | undefined;
+  blocked_terms_any?: string[] | undefined;
 }
 
 export interface PolicyRule {
@@ -50,6 +52,8 @@ export interface PolicyInput {
   author_external?: boolean | undefined;
   hidden_unicode_detected?: boolean | undefined;
   secret_detected?: boolean | undefined;
+  /** Field text for blocked_terms_any. A rule with that condition fails closed when it is missing. */
+  text?: string | undefined;
 }
 
 export interface PolicyDecision {
@@ -74,20 +78,7 @@ export class PolicyError extends Error {
   }
 }
 
-export const DEFAULT_POLICY_YAML = `version: 1
-defaults:
-  action: allow
-  on_error: block
-rules:
-  - id: block-high-risk
-    when:
-      detector_score_gte: 0.75
-    action: block
-  - id: sanitize-flagged
-    when:
-      detector_score_gte: 0.25
-    action: sanitize
-`;
+export const DEFAULT_POLICY_YAML = BALANCED_POLICY_YAML;
 
 const ACTIONS = new Set<string>(["allow", "sanitize", "block"]);
 const SOURCES = new Set<string>(["jira_issue", "jira_comment", "confluence_page", "confluence_comment"]);
@@ -102,6 +93,9 @@ type ConditionResult = "match" | "no-match" | "unknown" | "error";
 const actionSchema = z.enum(["allow", "sanitize", "block"]);
 const sourceSchema = z.enum(["jira_issue", "jira_comment", "confluence_page", "confluence_comment"]);
 const scoreSchema = z.number().finite().min(0).max(1);
+const MAX_BLOCKED_TERMS = 500;
+const MAX_TERM_LENGTH = 200;
+const blockedTermSchema = z.string().trim().min(1, "Blocked terms cannot be empty.").max(MAX_TERM_LENGTH);
 
 function singleOrArray<T extends z.ZodTypeAny>(schema: T): z.ZodUnion<[T, z.ZodArray<T>]> {
   return z.union([schema, z.array(schema)]);
@@ -114,7 +108,8 @@ const policyConditionSchema = z.object({
   hidden_unicode_detected: z.boolean().optional(),
   secret_detected: z.boolean().optional(),
   source: singleOrArray(sourceSchema).optional(),
-  author_external: z.boolean().optional()
+  author_external: z.boolean().optional(),
+  blocked_terms_any: z.array(blockedTermSchema).max(MAX_BLOCKED_TERMS).optional()
 }).strict();
 
 const policyRuleSchema = z.object({
@@ -301,6 +296,9 @@ function matchesCondition(condition: PolicyCondition, input: PolicyInput): Condi
   if (condition.labels_any !== undefined && !isStringArray(condition.labels_any)) {
     return "error";
   }
+  if (condition.blocked_terms_any !== undefined && !isStringArray(condition.blocked_terms_any)) {
+    return "error";
+  }
   for (const key of BOOLEAN_CONDITION_KEYS) {
     const expected = condition[key];
     if (expected !== undefined && typeof expected !== "boolean") {
@@ -314,6 +312,13 @@ function matchesCondition(condition: PolicyCondition, input: PolicyInput): Condi
   if (condition.labels_any !== undefined && !condition.labels_any.some((label) => input.labels.includes(label))) return "no-match";
 
   let hasUnknown = false;
+  if (condition.blocked_terms_any !== undefined) {
+    if (typeof input.text !== "string") {
+      hasUnknown = true;
+    } else if (findBlockedTerms(condition.blocked_terms_any, input.text).length === 0) {
+      return "no-match";
+    }
+  }
   for (const key of BOOLEAN_CONDITION_KEYS) {
     const expected = condition[key];
     if (expected === undefined) {
@@ -328,6 +333,20 @@ function matchesCondition(condition: PolicyCondition, input: PolicyInput): Condi
   }
 
   return hasUnknown ? "unknown" : "match";
+}
+
+/**
+ * Literal, case-insensitive, whole-word matches of any term in text. Whitespace inside a term
+ * matches any run of whitespace, so multiword project names survive line breaks.
+ */
+export function findBlockedTerms(terms: readonly string[], text: string): Array<{ start: number; end: number }> {
+  const parts = terms
+    .map((term) => term.trim())
+    .filter((term) => term.length > 0)
+    .map((term) => term.split(/\s+/u).map((word) => word.replace(/[.*+?^${}()|[\]\\/]/gu, "\\$&")).join("\\s+"));
+  if (parts.length === 0) return [];
+  const pattern = new RegExp(`(?<![\\p{L}\\p{N}\\p{M}_])(?:${parts.join("|")})(?![\\p{L}\\p{N}\\p{M}_])`, "giu");
+  return Array.from(text.matchAll(pattern), (match) => ({ start: match.index, end: match.index + match[0].length }));
 }
 
 function matchesMaybeArray<T extends string>(expected: T | T[] | undefined, actual: T | undefined): boolean {
