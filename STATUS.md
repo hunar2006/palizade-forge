@@ -3,7 +3,9 @@
 ## Now
 - Final tuned text-only scan `34d08cd`; Vitest detector module: 5 passed.
 - `workspace_read` text only.
-- Development 2.0.0 installed in Jira on the Forge demo site (CLI confirmed).
+- Development 2.1.0 deployed from `19516ea` after authenticated lint passed.
+  `forge install list` confirms Jira and Confluence connected and up to date
+  on `one-atlas-l7d8d.atlassian.net`. Forge reported Runs on Atlassian eligibility.
   This is not a production release. The admin screenshot shows "Expose tools
   to MCP-compatible apps" enabled before Confluence installation. Individual
   tool discovery and invocation have not yet been verified.
@@ -11,7 +13,10 @@
 - Detector ports done; no interception of direct reads.
 - ADF, storage, linked text and combined scoring: 24 module tests passed.
 - Policy and fail-closed cases: 18 tests passed.
-- Offline full suite: 87/87 passed in 13 files, single worker, pinned replay enabled.
+- Local `npm test` with `PALIZADE_REPO` set: 107 passed across 14 files,
+  single worker, pinned replay included. Includes pre-existing local reader
+  test edits. `tsc --noEmit` passed. All 12 documented demo cases passed
+  through user-scoped readers with mocked REST responses, not a live site.
 - Strict source type check passed, including UI Kit, readers, handlers and triggers.
 - Tool contracts: 22 tests passed. Reader, trigger and write-back tests use mocks.
 - Jira panel, Confluence byline and admin UI implemented; not verified on a site.
@@ -69,8 +74,12 @@
 - 36 benign inputs reviewed (18/product); counts only.
 
 ## Next
-- Install Confluence on the same demo site, then recheck MCP exposure and
-  verify all three tools.
+- Recheck MCP exposure and verify all three tools after OAuth. T3 lists the
+  server but tool discovery failed. The endpoint returned a 401 Bearer
+  challenge and served resource metadata, not tool results. A browser GET
+  is not a tool invocation. Use the client sign-in flow, not the raw URL.
+- Verify `docs/demo-content.md` live before production and sharing link testing
+  per `docs/judge-testing.md` Part 2.
 - Verify UI Kit, action permissions, event delivery and write-back on that site.
 - Kept `app.rovo`: tag, description and keyword list match the
   [manifest reference](https://developer.atlassian.com/platform/forge/manifest-reference/#rovo-metadata).

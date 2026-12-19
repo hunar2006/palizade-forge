@@ -16,7 +16,7 @@ Agents read Jira and Confluence. Attackers write there. Palizade Shield catches 
 
 ## Thumbnail
 
-A Jira issue with a red highlighted span and the Palizade Shield panel showing "High". Take it from the demo site.
+A demo Jira issue with the Palizade Shield panel showing BLOCK, HIGH RISK and a quoted finding.
 
 ## Built with
 
@@ -34,22 +34,22 @@ Apps for Software Teams
 
 In 2025 and 2026 researchers kept showing the same attack. Cato CTRL showed a support ticket that told an agent to leak other customers' data. PromptArmor and Varonis showed Rovo following hidden text and leaking data through image links. Atlassian's own guidance on MCP calls prompt injection the top client risk. The pattern is simple: agents treat whatever they read as instructions, and Jira and Confluence are full of text written by people you do not control.
 
-Secret scanners already look for data going out of Jira. Nobody was looking for instructions coming in. I build AI security tools (Palizade, a local firewall for AI agents), so I took its detectors and rebuilt the idea natively on Forge.
+Secret scanners look for sensitive data going out. I wanted to check the instructions coming in. I build Palizade, a local firewall for AI agents, so I took its detectors and rebuilt the idea natively on Forge.
 
 ### What it does
 
 * **Scans automatically.** When an issue, comment or page is created or edited, a trigger reads it and scores it for prompt injection.
-* **Shows people what agents would see.** A Jira issue panel and a Confluence byline badge show the risk level, the exact flagged span and why it was flagged. White text, invisible Unicode and collapsed macros become visible.
-* **Labels risky items.** Flagged issues get a `palizade_flagged` label and every scanned item gets a verdict property, so other agents and people see the warning even if they never call Shield.
-* **Guards agents.** Three tools, `check-issue`, `check-page` and `get-safe-content`, return a verdict (allow, sanitize or block) and, when it is safe, a cleaned copy of the content with risky spans removed and the rest wrapped as untrusted data.
-* **Works for Rovo and any MCP client.** The tools are Rovo actions used by the Palizade Shield agent, and the same tools are exposed through the Atlassian MCP server so Claude Code, Cursor or any other MCP client can call them.
-* **Lets admins set policy.** An admin page has a YAML policy editor with line numbered validation errors and an audit log of recent scans.
+* **Shows the evidence.** The Jira panel and Confluence byline popup explain findings with short quotes. The UI decodes invisible Unicode tags so readers can see the hidden words.
+* **Flags risky items.** Background scans write verdict properties and try to add `palizade_flagged` to risky Jira issues. Projects can restrict label edits.
+* **Gives agents a choice.** `check-issue` and `check-page` return verdicts and findings without source text. Only `get-safe-content` can return text. It wraps allowed content as untrusted data, redacts or withholds risky fields on sanitize, and returns no content on block.
+* **Connects to Rovo and MCP.** The manifest registers these actions for the Palizade Shield agent and for compatible MCP clients with site approval and user authorization.
+* **Lets admins set policy.** Jira administrators can edit YAML, validate it on save and review recent background scans.
 
 What it detects: instructions addressed to the AI reader, requests to disclose data from other tickets, collect and send patterns to external URLs, markdown image exfiltration, mass write requests, secret harvesting, fake chat and role tokens, invisible Unicode tag text, white or tiny text in Confluence and Jira, and sign in links whose text says Atlassian but whose host does not.
 
 ### How I built it
 
-Everything runs on Forge with no external egress and no LLM calls, so content never leaves Atlassian.
+The scanner runs on Forge without external network calls or an LLM. An authorized external client can receive the tool results it requests, including permitted text.
 
 * **Normalizers** turn Jira ADF and Confluence storage XHTML into plain text with an offset map back to the source, and emit structural signals (hidden color, tiny font, deceptive links) that a text scanner cannot see.
 * **Detectors** are ported from Palizade (Apache 2.0, my own code) and tuned for Atlassian content, plus new Atlassian specific rules.
@@ -67,8 +67,8 @@ Everything runs on Forge with no external egress and no LLM calls, so content ne
 ### Accomplishments
 
 * Ten realistic attack payloads built from public research, all flagged, eight at high risk, with zero high risk flags on 36 benign Jira and Confluence samples (two low risk flags).
-* About 90 automated tests covering the normalizers, detectors, policy, tools, triggers and write back.
-* One security check that works the same in the Jira UI, in Rovo and in any external MCP client.
+* Over 100 automated tests, including all 12 documented demo cases with mocked Atlassian responses.
+* One policy engine shared by the UI and agent tools. Only the UI requests excerpts for human review.
 
 ### What I learned
 

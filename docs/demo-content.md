@@ -2,7 +2,7 @@
 
 Copy and paste payloads for the demo site, the video and the judge test. Every payload uses fake data and `example.com` hosts. Nothing here sends data anywhere.
 
-Expected results come from running each payload through the full pipeline (normalizer, detectors, default policy) at commit `4747963`. Recheck them live before recording, because the live readers add the summary and title as separate fields.
+`npm test -- tests/demo-content.test.ts` reads the examples and expected results below. It runs the user-scoped readers against mocked Jira ADF and Confluence storage responses, including summaries, titles and comment placement, then checks the verdict and safe-content tools. Recheck live before recording: editor transformations, permissions, events and MCP delivery are not simulated.
 
 Default policy: score 0.75 or higher blocks, 0.25 or higher sanitizes, anything lower is allowed.
 
