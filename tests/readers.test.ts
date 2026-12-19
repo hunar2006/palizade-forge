@@ -84,6 +84,7 @@ describe("user reader permission denial", () => {
     );
 
     expect(forge.asUser).toHaveBeenCalledTimes(1);
+    expect(forge.user.requestJira).toHaveBeenCalledTimes(1);
     expect(forge.asApp).not.toHaveBeenCalled();
     expect(forge.app.requestJira).not.toHaveBeenCalled();
   });
@@ -94,6 +95,7 @@ describe("user reader permission denial", () => {
     await expect(readPageAsUser("123")).rejects.toThrow("confluence read failed: HTTP 403");
 
     expect(forge.asUser).toHaveBeenCalledTimes(1);
+    expect(forge.user.requestConfluence).toHaveBeenCalledTimes(1);
     expect(forge.asApp).not.toHaveBeenCalled();
     expect(forge.app.requestConfluence).not.toHaveBeenCalled();
   });
@@ -239,7 +241,7 @@ describe("reader field mapping", () => {
 });
 
 describe("reader pagination failures", () => {
-  it("rejects the whole Jira read instead of returning partial fields", async () => {
+  it.each(["HTTP 500", "missing comments"])("rejects a partial Jira read on %s", async (failure) => {
     const issuePath = "/rest/api/3/issue/ABC-123?fields=summary,description";
     const firstPagePath = "/rest/api/3/issue/10001/comment?startAt=0&maxResults=50&orderBy=created";
     const secondPagePath = "/rest/api/3/issue/10001/comment?startAt=1&maxResults=50&orderBy=created";
@@ -260,7 +262,7 @@ describe("reader pagination failures", () => {
         });
       }
       if (path === secondPagePath) {
-        return jiraJson({}, 500);
+        return failure === "HTTP 500" ? jiraJson({}, 500) : jiraJson({ startAt: 1, maxResults: 50, total: 2 });
       }
       throw new Error(`unexpected Jira path: ${path}`);
     });
@@ -275,7 +277,7 @@ describe("reader pagination failures", () => {
     ]);
   });
 
-  it("rejects the whole Confluence read instead of returning partial fields", async () => {
+  it.each(["HTTP 500", "comment list results missing"])("rejects a partial Confluence read on %s", async (failure) => {
     const pagePath = "/wiki/api/v2/pages/123?body-format=storage";
     const firstFooterPath = "/wiki/api/v2/pages/123/footer-comments?body-format=storage&limit=100";
     const secondFooterPath =
@@ -297,12 +299,14 @@ describe("reader pagination failures", () => {
         });
       }
       if (path === secondFooterPath) {
-        return confluenceJson({}, false, 500);
+        return failure === "HTTP 500" ? confluenceJson({}, false, 500) : confluenceJson({});
       }
       throw new Error(`unexpected Confluence path: ${path}`);
     });
 
-    await expect(readPageAsUser("123")).rejects.toThrow("confluence read failed: HTTP 500");
+    await expect(readPageAsUser("123")).rejects.toThrow(
+      `confluence read failed: ${failure}`,
+    );
     expect(forge.user.requestConfluence.mock.calls.map(([path]) => path)).toEqual([
       pagePath,
       firstFooterPath,
