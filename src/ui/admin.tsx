@@ -181,6 +181,12 @@ function App() {
   const [previewError, setPreviewError] = useState<string | null>(null);
   const [preview, setPreview] = useState<PreviewResult | null>(null);
 
+  // A verdict belongs only to the sample and policy that produced it.
+  useEffect(() => {
+    setPreview(null);
+    setPreviewError(null);
+  }, [sample, previewSource, previewPolicy, yaml, savedYaml]);
+
   useEffect(() => {
     let cancelled = false;
 
@@ -386,7 +392,7 @@ function App() {
                 appearance="default"
                 type="button"
                 onClick={() => loadTemplate(template.label, template.yaml)}
-                isDisabled={isSaving}
+                isDisabled={isSaving || isPreviewing}
               >
                 {`Load ${template.label}`}
               </Button>
@@ -405,7 +411,7 @@ function App() {
               clearSaveFeedback();
             }}
             isMonospaced
-            isDisabled={isSaving}
+            isDisabled={isSaving || isPreviewing}
             isInvalid={Boolean(validationError)}
             aria-invalid={Boolean(validationError)}
             minimumRows={14}
@@ -427,7 +433,7 @@ function App() {
               type="button"
               onClick={savePolicy}
               isLoading={isSaving}
-              isDisabled={isSaving}
+              isDisabled={isSaving || isPreviewing}
             >
               Save policy
             </LoadingButton>
@@ -435,7 +441,7 @@ function App() {
               appearance="subtle"
               type="button"
               onClick={revertPolicy}
-              isDisabled={isSaving || yaml === savedYaml}
+              isDisabled={isSaving || isPreviewing || yaml === savedYaml}
             >
               Revert changes
             </Button>
@@ -455,10 +461,7 @@ function App() {
             id="preview-sample"
             name="previewSample"
             value={sample}
-            onChange={(event) => {
-              setSample(event.target.value);
-              setPreviewError(null);
-            }}
+            onChange={(event) => setSample(event.target.value)}
             isDisabled={isPreviewing}
             minimumRows={5}
             maxHeight="240px"
@@ -486,7 +489,7 @@ function App() {
               type="button"
               onClick={runPreview}
               isLoading={isPreviewing}
-              isDisabled={isPreviewing}
+              isDisabled={isPreviewing || isSaving}
             >
               Run preview
             </LoadingButton>
